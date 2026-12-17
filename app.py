@@ -236,8 +236,43 @@ def apply_creative_theme(warm_tint: bool):
     )
 
 # ---------------------------------------------------------
-# 2. INDIAN BANKING, IFSC DECODER & GEO-INTELLIGENCE
+# 2. INDIAN & INTERNATIONAL TELECOM, BANKING & GEO TABLES
 # ---------------------------------------------------------
+ISD_COUNTRY_DB = {
+    "855": ("Cambodia (Phnom Penh / Sihanoukville Cyber Hub)", "High-Risk SE Asia Scam Compound", 11.5564, 104.9282),
+    "856": ("Laos (Golden Triangle SEZ)", "High-Risk SE Asia Scam Compound", 20.3533, 100.0975),
+    "95": ("Myanmar (Myawaddy Cyber Hub)", "High-Risk SE Asia Scam Compound", 16.6891, 98.5085),
+    "971": ("United Arab Emirates (Dubai / Sharjah)", "Offshore Hawala / Call Routing Hub", 25.2048, 55.2708),
+    "92": ("Pakistan (Lahore / Karachi Telecom)", "Cross-Border WhatsApp Spoof Origin", 31.5204, 74.3587),
+    "66": ("Thailand (Bangkok / Mae Sot Border)", "Transit VOIP Gateway", 13.7563, 100.5018),
+    "84": ("Vietnam (Ho Chi Minh City)", "SE Asia VOIP Relay", 10.8231, 106.6297),
+    "60": ("Malaysia (Kuala Lumpur)", "SE Asia Telecom Gateway", 3.1390, 101.6869),
+    "63": ("Philippines (Manila POGO Hub)", "Offshore Call Center Hub", 14.5995, 120.9842),
+    "234": ("Nigeria (Lagos)", "International Sextortion / BEC Hub", 6.5244, 3.3792),
+    "44": ("United Kingdom (London VOIP)", "Virtual SIM / Spoofed Caller ID", 51.5072, -0.1276),
+    "1": ("USA / Canada (Virtual VOIP)", "Cloud SIP / TextNow Virtual Number", 37.0902, -95.7129),
+    "91": ("India (+91 Domestic Telecom)", "Domestic SIM / Mewat-Jamtara Circle", 28.1088, 77.0017),
+}
+
+def decode_intl_phone(raw_phone: str):
+    """Returns (formatted_phone, country_label, risk_note, lat, lon, is_foreign)."""
+    digits = re.sub(r"\D", "", raw_phone)
+    if not digits:
+        return raw_phone, "Unknown Origin", "Unverified Number", 23.5, 80.0, False
+
+    if len(digits) == 10 and digits[0] in "6789":
+        return f"+91-{digits}", "India (+91 Domestic Telecom)", "Domestic SIM (Mewat/Jamtara Radar)", 28.1088, 77.0017, False
+
+    for code_len in (3, 2, 1):
+        prefix = digits[:code_len]
+        if prefix in ISD_COUNTRY_DB:
+            country, risk, lat, lon = ISD_COUNTRY_DB[prefix]
+            subscriber = digits[code_len:]
+            is_foreign = prefix != "91"
+            return f"+{prefix}-{subscriber}", country, risk, lat, lon, is_foreign
+
+    return f"+{digits}", f"Foreign Country (+{digits[:3]})", "International VOIP / Roaming Gateway", 25.0, 65.0, True
+
 UPI_PSP_BANKS = {
     "okaxis": ("Axis Bank (GPay)", "Mumbai Nodal Hub", 19.0760, 72.8777),
     "okicici": ("ICICI Bank (GPay)", "Mumbai Nodal Hub", 19.0760, 72.8777),
@@ -328,10 +363,6 @@ def verify_chain():
         prev = r["hash"]
     return True, "Cryptographic Chain Verified"
 
-def normalize_phone(raw: str) -> str:
-    digits = re.sub(r"\D", "", raw)
-    return f"+91-{digits[-10:]}" if len(digits) >= 10 else raw.strip()
-
 def extract_entities_from_text(ev_id: str, custodian: str, text: str):
     entities_list = st.session_state.setdefault("entities", [])
     payments_list = st.session_state.setdefault("payments", [])
@@ -344,18 +375,29 @@ def extract_entities_from_text(ev_id: str, custodian: str, text: str):
                     "type": "UPI ID",
                     "value": upi_val,
                     "provider_intel": decode_upi_bank(upi_val),
+                    "geo_origin": "India (NPCI PSP)",
+                    "is_foreign": False,
+                    "lat": decode_upi_geo(upi_val)[1],
+                    "lon": decode_upi_geo(upi_val)[2],
                     "source_id": ev_id,
                     "victim": custodian,
                     "line_no": line_no,
                     "snippet": line.strip(),
                 }
             )
-        for p in set(re.findall(r"(?:\+91[\-\s]?)?[6-9]\d{9}", line)):
+        # Match both international (+855..., +971..., +92..., +1...) and Indian (+91 / 10-digit) numbers
+        raw_phones = set(re.findall(r"\+(?!91\b)\d{1,3}[\-\s]?\d{6,12}|(?:\+91[\-\s]?)?[6-9]\d{9}", line))
+        for p in raw_phones:
+            fmt_p, country, risk_note, lat, lon, is_foreign = decode_intl_phone(p)
             entities_list.append(
                 {
-                    "type": "Phone",
-                    "value": normalize_phone(p),
-                    "provider_intel": "Indian Mobile (+91 Telecom)",
+                    "type": "Intl Phone (Foreign)" if is_foreign else "Phone (+91 India)",
+                    "value": fmt_p,
+                    "provider_intel": risk_note,
+                    "geo_origin": country,
+                    "is_foreign": is_foreign,
+                    "lat": lat,
+                    "lon": lon,
                     "source_id": ev_id,
                     "victim": custodian,
                     "line_no": line_no,
@@ -368,6 +410,10 @@ def extract_entities_from_text(ev_id: str, custodian: str, text: str):
                     "type": "Alias",
                     "value": alias.strip(),
                     "provider_intel": "Impersonated Official",
+                    "geo_origin": "Claimed Indian Agency",
+                    "is_foreign": False,
+                    "lat": 28.6139,
+                    "lon": 77.2090,
                     "source_id": ev_id,
                     "victim": custodian,
                     "line_no": line_no,
@@ -380,6 +426,10 @@ def extract_entities_from_text(ev_id: str, custodian: str, text: str):
                     "type": "Crypto Wallet",
                     "value": wallet,
                     "provider_intel": "Offshore Blockchain / USDT",
+                    "geo_origin": "Cross-Border Crypto Node",
+                    "is_foreign": True,
+                    "lat": 1.3521,
+                    "lon": 103.8198,
                     "source_id": ev_id,
                     "victim": custodian,
                     "line_no": line_no,
@@ -527,7 +577,7 @@ def analyze_wav_audio(wav_bytes: bytes):
         return fallback_env, 4.5, 76
 
 # ---------------------------------------------------------
-# 5. SYNTHETIC DEMO CASE (INCLUDING MULTI-BANK DISPERSION HOPS)
+# 5. SYNTHETIC DEMO CASE (INCLUDING INTL NUMBERS & BANK HOPS)
 # ---------------------------------------------------------
 def load_synthetic_demo():
     keep_tint = st.session_state.get("soft_tint", False)
@@ -539,16 +589,16 @@ def load_synthetic_demo():
         (
             "WhatsApp Chat (Complainant 1 - Agra)",
             "VICTIM-NEHA (Agra)",
-            "10:14 AM - Inspector Vikram Rathore: CBI Digital Arrest warrant issued against your Aadhaar!\n"
+            "10:14 AM - Inspector Vikram Rathore (+855-964821904): CBI Digital Arrest warrant issued against your Aadhaar!\n"
             "10:16 AM - Inspector Vikram Rathore: Stay on Skype video call, do not tell anyone or family will be arrested.\n"
-            "10:19 AM - Inspector Vikram Rathore: Turant Rs 120000 transfer karo UPI kaushal.trades@okaxis par from +919876543210.",
+            "10:19 AM - Inspector Vikram Rathore: Turant Rs 120000 transfer karo UPI kaushal.trades@okaxis par or call +919876543210.",
             "IST (UTC+05:30)",
             "2026-12-17 22:45:00",
         ),
         (
             "WhatsApp Chat (Complainant 2 - Noida)",
             "VICTIM-ROHAN (Noida)",
-            "02:05 PM - DCP Verma: Your FedEx illegal parcel has been seized by Customs.\n"
+            "02:05 PM - DCP Verma (+971-508912341): Your FedEx illegal parcel has been seized by Customs.\n"
             "02:08 PM - DCP Verma: Verification fee Rs 85000 abhi pay karo to kaushal.trades@okaxis or account freeze hoga.\n"
             "02:11 PM - DCP Verma: Call +919876543210 immediately for RBI clearance.",
             "IST (UTC+05:30)",
@@ -557,7 +607,7 @@ def load_synthetic_demo():
         (
             "SMS & Crypto Laundering Log",
             "VICTIM-AMIT (Agra)",
-            "Dear Customer, your electricity bill is unpaid. Power will be disconnected tonight. Call Officer Sharma +919123456789 turant and pay Rs 15000 via UPI or USDT to T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb.",
+            "Dear Customer, your electricity bill is unpaid. Power will be disconnected tonight. Call Officer Sharma +92-3008129941 turant and pay Rs 15000 via UPI or USDT to T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb.",
             "IST (UTC+05:30)",
             "2026-12-17 23:10:00",
         ),
@@ -582,7 +632,8 @@ def run_diagnostics():
     h1 = sha256_str("SAKSHYA-TEST")
     h2 = sha256_str("SAKSHYA-TEST")
     checks.append(("SHA-256 Determinism", h1 == h2 and len(h1) == 64))
-    checks.append(("Indian Phone Normalization (+91)", normalize_phone("9876543210") == "+91-9876543210"))
+    checks.append(("Indian Phone Normalization (+91)", decode_intl_phone("9876543210")[0] == "+91-9876543210"))
+    checks.append(("International ISD Geo-Decoder (+855)", "Cambodia" in decode_intl_phone("+855964821904")[1]))
     checks.append(("IFSC & UPI Bank Decoder", "Axis Bank" in decode_ifsc_bank("UTIB000124")))
     scam_hit = analyze_scam_text("CBI Digital Arrest turant transfer karo")
     checks.append(("Hinglish Scam & BNS Mapper", len(scam_hit) > 0 and "BNS" in scam_hit[0]["applicable_law"]))
@@ -649,9 +700,9 @@ with st.sidebar:
 st.markdown(
     """
     <div class="hero-glass">
-        <div class="live-badge"><span class="pulse-dot"></span> NEXT-GEN CYBER CELL SUITE • BSA SEC. 63 & 1930 MULTI-BANK TRAIL</div>
+        <div class="live-badge"><span class="pulse-dot"></span> NEXT-GEN CYBER CELL SUITE • GLOBAL CALL GEO-RADAR & 1930 BANK TRAIL</div>
         <div class="hero-title">SAKSHYA Cyber Forensics & Intelligence Workbench</div>
-        <div class="hero-sub">Cryptographic SHA-256 sealing, multi-bank fund dispersion tracking (Layer 1 to Layer 3), voice-clone waveform forensics, and active scammer disruption.</div>
+        <div class="hero-sub">Cryptographic SHA-256 sealing, foreign ISD caller geolocation, multi-bank fund dispersion tracking (Layer 1 to Layer 3), and AI voice-clone forensics.</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -665,17 +716,19 @@ bank_hops = st.session_state.get("bank_hops", [])
 for e in entity_items:
     if "provider_intel" not in e:
         e["provider_intel"] = decode_upi_bank(e.get("value", "")) if e.get("type") == "UPI ID" else "Identified Entity"
+    if "geo_origin" not in e:
+        e["geo_origin"] = "India"
     if "victim" not in e:
         e["victim"] = e.get("source_id", "Complainant")
 
 total_ev = len(vault_items)
-total_ent = len(entity_items)
+foreign_calls = len({e.get("value", "") for e in entity_items if e.get("is_foreign") and "Phone" in e.get("type", "")})
 total_amt = sum(p.get("amount_inr", 0) for p in payment_items)
 unique_banks = len({h.get("bank", "") for h in bank_hops if h.get("bank")}) or len({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Sealed Evidence", total_ev)
-c2.metric("Extracted Entities", total_ent)
+c2.metric("Foreign Caller Origins", foreign_calls)
 c3.metric("Downstream Banks / Nodes", unique_banks)
 c4.metric("Flagged Fraud Value", f"₹{total_amt:,.0f}")
 
@@ -686,7 +739,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
         "✨ AI Co-Pilot & Counter-Scam",
         "📥 Evidence Vault & Upload",
         "🎙️ Text, Voice & Deepfake Lab",
-        "💸 Multi-Bank Dispersion & Geo-Radar",
+        "🌍 Global Caller Geo-Radar & Bank Trail",
         "📦 Custody, 1930 & Digital Dossier",
     ]
 )
@@ -701,10 +754,10 @@ with tab1:
         else:
             q_cols = st.columns(3)
             quick_q = None
-            if q_cols[0].button("🏦 Where was money split?", use_container_width=True):
+            if q_cols[0].button("🌍 Trace Foreign Callers", use_container_width=True):
+                quick_q = "Identify all foreign/international phone numbers in the evidence, their country of origin, and how they link to the Indian mule bank accounts."
+            if q_cols[1].button("🏦 Where was money split?", use_container_width=True):
                 quick_q = "Summarize how the stolen funds were distributed across different banks (Layer 1, Layer 2, and Layer 3) and which accounts are frozen vs active."
-            if q_cols[1].button("🔗 Syndicate Links", use_container_width=True):
-                quick_q = "Which UPI ID, bank handle, and phone number link multiple complaints together?"
             if q_cols[2].button("⚔️ Simulate Defense Attack", use_container_width=True):
                 quick_q = "Act as an aggressive defense lawyer: list the top 4 cross-examination challenges against our digital evidence and provide exact SHA-256 / BSA Section 63 rebuttals."
 
@@ -714,7 +767,7 @@ with tab1:
                 with st.chat_message("assistant"):
                     st.markdown(item.get("a", ""))
 
-            typed_prompt = st.chat_input("Ask SAKSHYA AI anything about the case or bank trail...")
+            typed_prompt = st.chat_input("Ask SAKSHYA AI anything about foreign numbers, bank hops, or evidence...")
             prompt = quick_q or typed_prompt
 
             if prompt:
@@ -735,7 +788,7 @@ with tab1:
                             messages=[
                                 {
                                     "role": "system",
-                                    "content": "You are SAKSHYA AI, an elite cyber forensics analyst assisting Indian police. Cite Evidence IDs (e.g., EV-001), bank IFSC codes, and UTR numbers accurately.",
+                                    "content": "You are SAKSHYA AI, an elite cyber forensics analyst assisting Indian police. Cite Evidence IDs (e.g., EV-001), foreign ISD origins, bank IFSC codes, and UTR numbers accurately.",
                                 },
                                 {
                                     "role": "user",
@@ -747,12 +800,13 @@ with tab1:
                     except Exception as exc:
                         answer = f"Groq API error: {exc}"
                 else:
+                    intl_summary = ", ".join(sorted({f"`{e.get('value')}` ({e.get('geo_origin')})" for e in entity_items if e.get("is_foreign")})) or "None"
                     bank_summary = ", ".join(sorted({f"{h.get('bank')} (₹{h.get('amount_inr'):,})" for h in bank_hops})) if bank_hops else "No bank trail loaded"
                     answer = (
-                        "**Forensic & Multi-Bank Trail Summary** *(Add Groq API Key in sidebar for full LLM reasoning)*\n\n"
-                        f"- **Sealed Records:** {len(vault_items)} artifacts locked with SHA-256\n"
-                        f"- **Total Fraud Exposure:** ₹{total_amt:,.2f}\n"
-                        f"- **Downstream Bank Distribution:** {bank_summary}"
+                        "**Forensic, Foreign Caller & Bank Trail Summary** *(Add Groq API Key in sidebar for full LLM reasoning)*\n\n"
+                        f"- **Foreign Caller / Cross-Border Origins:** {intl_summary}\n"
+                        f"- **Downstream Bank Distribution:** {bank_summary}\n"
+                        f"- **Total Fraud Exposure:** ₹{total_amt:,.2f}"
                     )
 
                 with st.chat_message("assistant"):
@@ -794,7 +848,7 @@ with tab2:
             raw_text = st.text_area(
                 "Raw Transcript or Log",
                 height=120,
-                placeholder="Paste raw chat messages, SMS alerts, or bank logs...",
+                placeholder="Paste raw chat messages with +855 / +971 / +92 / +91 numbers, UPIs, or logs...",
             )
             submitted = st.form_submit_button("Seal with SHA-256", type="primary")
             if submitted and raw_text.strip():
@@ -872,17 +926,10 @@ with tab3:
                         st.plotly_chart(duress_fig, use_container_width=True)
 
             if entity_items:
-                st.markdown("#### Extracted Identifiers & Officer Verification")
-                st.dataframe(pd.DataFrame(entity_items), use_container_width=True, hide_index=True)
-
-                r_col1, r_col2, r_col3 = st.columns([2, 1.5, 1])
-                unique_vals = sorted({e.get("value", "") for e in entity_items})
-                target_ent = r_col1.selectbox("Verify Identifier for Freeze/FIR", unique_vals)
-                review_status = r_col2.selectbox("Officer Decision", ["✅ Verified Suspect", "🚨 Priority I4C Escalation", "⚪ False Positive"])
-                if r_col3.button("Log Decision", use_container_width=True):
-                    st.session_state.setdefault("reviews", {})[target_ent] = review_status
-                    log_custody("OFFICER-01", "ENTITY_REVIEW", target_ent, review_status)
-                    st.success(f"Logged {review_status} for {target_ent}")
+                st.markdown("#### Extracted Identifiers & Geo-Origin Intel")
+                ent_df = pd.DataFrame(entity_items)
+                show_cols = [c for c in ["type", "value", "geo_origin", "provider_intel", "source_id", "victim"] if c in ent_df.columns]
+                st.dataframe(ent_df[show_cols], use_container_width=True, hide_index=True)
 
     with sub_t2:
         st.markdown("#### Acoustic Stress & AI Voice-Clone Anomaly Detector")
@@ -915,8 +962,74 @@ with tab3:
                 w_fig.update_layout(title="Simulated 'CBI Digital Arrest' Call Waveform (Flat Prosody Flagged)", height=260, margin=dict(l=10, r=10, t=35, b=10), paper_bgcolor="rgba(0,0,0,0)")
                 st.plotly_chart(w_fig, use_container_width=True)
 
-# --- TAB 4: MULTI-BANK DISPERSION TRAIL, GEO-RADAR & NETWORK ---
+# --- TAB 4: GLOBAL CALLER GEO-RADAR & MULTI-BANK DISPERSION TRAIL ---
 with tab4:
+    st.markdown("#### 🌍 International & Domestic Caller Geo-Location Tracker")
+    st.caption("Automatically geolocates foreign ISD numbers (+855 Cambodia, +971 UAE, +92 Pakistan, +1 USA/VOIP) or test any suspect phone number live below:")
+
+    p_col1, p_col2 = st.columns([1.2, 1.8])
+    with p_col1:
+        test_phone = st.text_input("Live ISD Phone Origin Lookup", placeholder="e.g., +855-964821904 or +971-508912341")
+    with p_col2:
+        if test_phone.strip():
+            fmt_p, c_name, c_risk, p_lat, p_lon, is_f = decode_intl_phone(test_phone)
+            st.info(f"**Number:** `{fmt_p}` • **Origin:** {c_name} • **Intel:** {c_risk} • **Coords:** `{p_lat:.2f}, {p_lon:.2f}`")
+
+    if go is not None:
+        geo_points = [
+            {"Role": "Complainant Hub (Agra)", "lat": 27.1767, "lon": 78.0081, "color": "#06B6D4", "size": 15},
+            {"Role": "Complainant Hub (Noida)", "lat": 28.5355, "lon": 77.3910, "color": "#06B6D4", "size": 14},
+        ]
+        if test_phone.strip():
+            fmt_p, c_name, _, p_lat, p_lon, _ = decode_intl_phone(test_phone)
+            geo_points.append({"Role": f"Live Lookup: {fmt_p} ({c_name})", "lat": p_lat, "lon": p_lon, "color": "#EC4899", "size": 21})
+
+        has_foreign = bool(test_phone.strip())
+        for e in entity_items:
+            if "Phone" in e.get("type", ""):
+                if e.get("is_foreign"):
+                    has_foreign = True
+                geo_points.append(
+                    {
+                        "Role": f"Caller {e.get('value')} ({e.get('geo_origin')})",
+                        "lat": e.get("lat", 28.1088),
+                        "lon": e.get("lon", 77.0017),
+                        "color": "#EF4444" if e.get("is_foreign") else "#F97316",
+                        "size": 19 if e.get("is_foreign") else 16,
+                    }
+                )
+            elif e.get("type") == "UPI ID":
+                hub_name, lat, lon = decode_upi_geo(e.get("value", ""))
+                geo_points.append({"Role": f"Mule Bank ({hub_name})", "lat": lat, "lon": lon, "color": "#4F46E5", "size": 18})
+
+        geo_df = pd.DataFrame(geo_points).drop_duplicates(subset=["Role"])
+        geo_fig = go.Figure()
+        for _, row in geo_df.iterrows():
+            geo_fig.add_trace(
+                go.Scattergeo(
+                    lat=[row["lat"]],
+                    lon=[row["lon"]],
+                    text=row["Role"],
+                    name=row["Role"],
+                    mode="markers+text",
+                    textposition="top center",
+                    marker=dict(size=row["size"], color=row["color"], line=dict(width=2, color="white")),
+                )
+            )
+        geo_fig.update_geos(
+            scope="world" if has_foreign else "asia",
+            center=dict(lat=21.0, lon=84.0) if has_foreign else dict(lat=23.5, lon=80.0),
+            projection_scale=2.6 if has_foreign else 4.2,
+            showland=True,
+            landcolor="#F8FAFC",
+            showcountries=True,
+            countrycolor="#CBD5E1",
+        )
+        geo_fig.update_layout(height=360, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)")
+        st.plotly_chart(geo_fig, use_container_width=True)
+
+    st.divider()
+
     st.markdown("#### 💸 Multi-Layer Bank Fund Dispersion Tracker (Layer 1 → Layer 2 → Layer 3 Exit)")
     st.caption("Tracks how stolen funds were split across downstream bank accounts (Axis, HDFC, SBI, ICICI, YES Bank), ATM withdrawals, and crypto exchanges.")
 
@@ -925,166 +1038,4 @@ with tab4:
             h_c1, h_c2, h_c3, h_c4 = st.columns(4)
             hop_layer = h_c1.selectbox("Layer Stage", ["Layer 1 (Initial Mule)", "Layer 2 (Split Hop)", "Layer 3 (Exit / Cashout)"])
             hop_from = h_c2.text_input("From Account", placeholder="Axis Mule #9182")
-            hop_to = h_c3.text_input("To Account / Wallet", placeholder="HDFC Shell #7731")
-            hop_ifsc = h_c4.text_input("IFSC Code", placeholder="HDFC000412")
-            h_c5, h_c6, h_c7 = st.columns(3)
-            hop_amt = h_c5.number_input("Amount (INR)", min_value=100, value=25000, step=500)
-            hop_utr = h_c6.text_input("UTR / Txn Ref", placeholder="UTR435220991")
-            hop_stat = h_c7.selectbox("Freeze Status", ["Lien Marked", "Frozen (Hold)", "Active / Tracing", "Flagged to FIU-IND"])
-            if st.form_submit_button("Add Bank Hop to Trail", type="primary"):
-                if hop_from.strip() and hop_to.strip():
-                    st.session_state.setdefault("bank_hops", []).append(
-                        {
-                            "layer": hop_layer,
-                            "from_acct": hop_from.strip(),
-                            "to_acct": hop_to.strip(),
-                            "bank": decode_ifsc_bank(hop_ifsc),
-                            "ifsc": hop_ifsc.strip().upper() or "N/A",
-                            "amount_inr": int(hop_amt),
-                            "utr": hop_utr.strip() or "UTR-MANUAL",
-                            "status": hop_stat,
-                        }
-                    )
-                    log_custody("OFFICER-01", "BANK_HOP_ADDED", hop_utr or "UTR", f"₹{hop_amt} -> {hop_to}")
-                    st.rerun()
-
-    if bank_hops:
-        hops_df = pd.DataFrame(bank_hops)
-        bank_rollup = (
-            hops_df.groupby("bank")
-            .agg(
-                accounts_involved=("to_acct", "nunique"),
-                total_routed_inr=("amount_inr", "sum"),
-                utr_count=("utr", "count"),
-            )
-            .reset_index()
-            .sort_values(by="total_routed_inr", ascending=False)
-        )
-
-        col_s1, col_s2 = st.columns([1.5, 1])
-        with col_s1:
-            st.markdown("##### Multi-Hop Fund Flow Diagram (Victim → Layer 1 → Layer 2 → Exit)")
-            if go is not None:
-                labels, sources, targets, values = [], [], [], []
-
-                def get_hop_node(name):
-                    if name not in labels:
-                        labels.append(name)
-                    return labels.index(name)
-
-                for h in bank_hops:
-                    s_idx = get_hop_node(h.get("from_acct", "Source"))
-                    t_idx = get_hop_node(h.get("to_acct", "Destination"))
-                    amt = max(1, int(h.get("amount_inr", 1000)))
-                    sources.append(s_idx)
-                    targets.append(t_idx)
-                    values.append(amt)
-
-                palette = ["#06B6D4", "#4F46E5", "#F97316", "#10B981", "#EC4899", "#8B5CF6", "#EAB308"]
-                node_colors = [palette[i % len(palette)] for i in range(len(labels))]
-
-                sankey_fig = go.Figure(
-                    data=[
-                        go.Sankey(
-                            node=dict(pad=18, thickness=22, line=dict(color="white", width=1), label=labels, color=node_colors),
-                            link=dict(source=sources, target=targets, value=values, color="rgba(79, 70, 229, 0.24)"),
-                        )
-                    ]
-                )
-                sankey_fig.update_layout(height=360, margin=dict(l=10, r=10, t=20, b=10), paper_bgcolor="rgba(0,0,0,0)")
-                st.plotly_chart(sankey_fig, use_container_width=True)
-
-        with col_s2:
-            st.markdown("##### Bank-Wise Dispersion Breakdown")
-            st.dataframe(bank_rollup, use_container_width=True, hide_index=True)
-
-            if px is not None:
-                pie_fig = px.pie(
-                    bank_rollup,
-                    names="bank",
-                    values="total_routed_inr",
-                    hole=0.48,
-                    color_discrete_sequence=["#4F46E5", "#06B6D4", "#F97316", "#10B981", "#EC4899", "#8B5CF6"],
-                )
-                pie_fig.update_layout(height=230, margin=dict(l=5, r=5, t=10, b=5), paper_bgcolor="rgba(0,0,0,0)", showlegend=True)
-                st.plotly_chart(pie_fig, use_container_width=True)
-
-        st.markdown("##### Complete Layer-by-Layer UTR & IFSC Ledger")
-        st.dataframe(hops_df, use_container_width=True, hide_index=True)
-    else:
-        st.info("Click **✨ Load Live Syndicate Demo** in the sidebar to see the multi-bank Layer 1 → Layer 3 fund dispersion graph, or add a UTR hop above.")
-
-    st.divider()
-
-    if entity_items:
-        st.markdown("#### 🗺️ Inter-State Cyber-Crime Geo-Radar (Victim → Telecom Circle → Mule Nodal Bank)")
-        if go is not None:
-            geo_points = [
-                {"Role": "Complainant Hub (Agra)", "lat": 27.1767, "lon": 78.0081, "color": "#06B6D4", "size": 16},
-                {"Role": "Complainant Hub (Noida)", "lat": 28.5355, "lon": 77.3910, "color": "#06B6D4", "size": 15},
-                {"Role": "Suspect SIM Circle (Mewat/Nuh)", "lat": 28.1088, "lon": 77.0017, "color": "#F97316", "size": 18},
-                {"Role": "Suspect SIM Circle (Jamtara)", "lat": 23.9628, "lon": 86.8016, "color": "#F97316", "size": 18},
-            ]
-            for e in entity_items:
-                if e.get("type") == "UPI ID":
-                    hub_name, lat, lon = decode_upi_geo(e.get("value", ""))
-                    geo_points.append({"Role": f"Mule Bank ({hub_name})", "lat": lat, "lon": lon, "color": "#4F46E5", "size": 20})
-
-            geo_df = pd.DataFrame(geo_points).drop_duplicates(subset=["Role"])
-            geo_fig = go.Figure()
-            for _, row in geo_df.iterrows():
-                geo_fig.add_trace(
-                    go.Scattergeo(
-                        lat=[row["lat"]],
-                        lon=[row["lon"]],
-                        text=row["Role"],
-                        name=row["Role"],
-                        mode="markers+text",
-                        textposition="top center",
-                        marker=dict(size=row["size"], color=row["color"], line=dict(width=2, color="white")),
-                    )
-                )
-            geo_fig.update_geos(
-                scope="asia",
-                center=dict(lat=23.5, lon=80.0),
-                projection_scale=4.2,
-                showland=True,
-                landcolor="#F8FAFC",
-                showcountries=True,
-                countrycolor="#CBD5E1",
-            )
-            geo_fig.update_layout(height=340, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)")
-            st.plotly_chart(geo_fig, use_container_width=True)
-
-# --- TAB 5: CUSTODY LEDGER, 1930 FREEZE & ONE-CLICK DIGITAL DOSSIER ---
-with tab5:
-    log_items = st.session_state.get("log", [])
-    if not log_items:
-        st.info("Custody ledger is empty. Load demo data or ingest evidence first.")
-    else:
-        st.markdown("#### Tamper-Evident SHA-256 Chain of Custody")
-        flat_logs = [
-            {
-                "Block": i + 1,
-                "Timestamp": r.get("event", {}).get("time", ""),
-                "Actor": r.get("event", {}).get("actor", ""),
-                "Action": r.get("event", {}).get("action", ""),
-                "Object ID": r.get("event", {}).get("id", ""),
-                "Details": r.get("event", {}).get("details", ""),
-                "Prev Hash": r.get("prev_hash", "")[:12] + "...",
-                "Block Hash": r.get("hash", "")[:12] + "...",
-            }
-            for i, r in enumerate(log_items)
-        ]
-        st.dataframe(pd.DataFrame(flat_logs), use_container_width=True, hide_index=True)
-
-        st.markdown("#### Instant Cyber Cell Exports & Printable Case Dossier")
-        b1, b2, b3 = st.columns(3)
-        if b1.button("📜 BSA Sec. 63(4) Hash Cert", type="primary", use_container_width=True):
-            st.session_state["cert_generated"] = True
-        if b2.button("🚨 Multi-Bank 1930 / Sec. 94 Freeze", use_container_width=True):
-            st.session_state["ncrp_generated"] = True
-        if b3.button("📦 One-Click Digital Case Dossier (.html)", use_container_width=True):
-            st.session_state["dossier_generated"] = True
-
-        mule_upis = sorted({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
+            hop
