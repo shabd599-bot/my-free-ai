@@ -505,7 +505,6 @@ def analyze_wav_audio(wav_bytes: bytes):
             ai_clone_prob = int(min(94, max(30, (0.35 - min(0.32, std_dev)) * 250)))
             return envelope, duration_sec, ai_clone_prob
     except Exception:
-        # Safe fallback for non-PCM / compressed WAV headers
         t = [i / 25.0 for i in range(200)]
         fallback_env = [abs(math.sin(2 * math.pi * 1.8 * x) * 0.75 + 0.2 * math.cos(7 * x)) for x in t]
         return fallback_env, 4.5, 76
@@ -1107,24 +1106,32 @@ with tab5:
             st.download_button("Download Sec. 94 BNSS Freeze Notice", freeze_text, "Sec94_BNSS_Freeze_Notice.txt")
 
         if st.session_state.get("dossier_generated", False) and vault_items:
+            upis_str = ", ".join(mule_upis) if mule_upis else "None"
+            phones_str = ", ".join(suspect_phones) if suspect_phones else "None"
             vault_rows_html = "".join(
                 [
                     f"<tr><td>{v.get('evidence_id')}</td><td>{v.get('source')}</td><td>{v.get('by')}</td><td><code>{v.get('sha256')}</code></td></tr>"
                     for v in vault_items
                 ]
             )
-            html_dossier = f"""
-            <html><head><title>SAKSHYA Digital Case Dossier</title>
-            <style>
-            body {{ font-family: Arial, sans-serif; padding: 32px; color: #0F172A; }}
-            h1 {{ color: #4F46E5; border-bottom: 2px solid #4F46E5; padding-bottom: 8px; }}
-            table {{ width: 100%; border-collapse: collapse; margin-top: 16px; }}
-            th, td {{ border: 1px solid #CBD5E1; padding: 10px; text-align: left; font-size: 13px; }}
-            th {{ background: #F1F5F9; }}
-            .box {{ background: #F8FAFC; border-left: 4px solid #4F46E5; padding: 14px; margin: 16px 0; }}
-            </style></head><body>
-            <h1>SAKSHYA | Complete Cyber Forensics Case Dossier</h1>
-            <p><b>Generated:</b> {now_ist()} | <b>Chain Integrity:</b> {verify_chain()[1]} | <b>Total Fraud Value:</b> INR {total_amt:,.2f}</p>
-            <div class="box">
-                <b>Suspected Mule UPIs / Wallets:</b> {', '.join(mule_upis) if mule_upis else 'None'}<br/>
-                <b>Suspected Phone Numbers:</b> {', '.
+            html_dossier = (
+                "<html><head><title>SAKSHYA Digital Case Dossier</title>"
+                "<style>body{font-family:Arial,sans-serif;padding:32px;color:#0F172A;}"
+                "h1{color:#4F46E5;border-bottom:2px solid #4F46E5;padding-bottom:8px;}"
+                "table{width:100%;border-collapse:collapse;margin-top:16px;}"
+                "th,td{border:1px solid #CBD5E1;padding:10px;text-align:left;font-size:13px;}"
+                "th{background:#F1F5F9;}"
+                ".box{background:#F8FAFC;border-left:4px solid #4F46E5;padding:14px;margin:16px 0;}</style></head><body>"
+                "<h1>SAKSHYA | Complete Cyber Forensics Case Dossier</h1>"
+                f"<p><b>Generated:</b> {now_ist()} | <b>Chain Integrity:</b> {verify_chain()[1]} | <b>Total Fraud Value:</b> INR {total_amt:,.2f}</p>"
+                f"<div class='box'><b>Suspected Mule UPIs / Wallets:</b> {upis_str}<br/><b>Suspected Phone Numbers:</b> {phones_str}</div>"
+                "<h3>1. Cryptographically Sealed Evidence Vault (BSA Sec. 63)</h3>"
+                f"<table><tr><th>ID</th><th>Source</th><th>Custodian</th><th>SHA-256 Digest</th></tr>{vault_rows_html}</table>"
+                "</body></html>"
+            )
+            st.download_button(
+                "⬇️ Download Printable Digital Case Dossier (.html)",
+                html_dossier,
+                "SAKSHYA_Case_Dossier.html",
+                mime="text/html",
+            )
