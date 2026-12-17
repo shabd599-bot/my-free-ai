@@ -25,7 +25,7 @@ except ImportError:
 # 1. PAGE CONFIG & LUMINOUS GLASSMORPHISM THEME ENGINE
 # ---------------------------------------------------------
 st.set_page_config(
-    page_title="SAKSHYA | Next-Gen Cyber Forensics AI",
+    page_title="SAKSHYA | Cyber Cell Forensics & Intelligence Suite",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -42,8 +42,8 @@ DEFAULT_STATE = {
     "bank_hops": [],
     "timeline": [],
     "qa_history": [],
-    "cert_generated": False,
     "ncrp_generated": False,
+    "audit_generated": False,
     "dossier_generated": False,
     "tamper_demo": False,
     "soft_tint": False,
@@ -297,7 +297,7 @@ IFSC_BANK_PREFIX = {
     "INDB": "IndusInd Bank",
 }
 
-BNS_LEGAL_MAP = {
+BNS_OFFENSE_MAP = {
     "Authority Impersonation": "Sec. 319(2) BNS + Sec. 66D IT Act",
     "Coercion / Digital Arrest": "Sec. 308 BNS + Sec. 351 BNS",
     "Urgency / Isolation": "Sec. 318(4) BNS",
@@ -324,7 +324,7 @@ def decode_upi_geo(upi_id: str):
     return ("Mumbai NPCI Hub", 19.0760, 72.8777)
 
 # ---------------------------------------------------------
-# 3. CRYPTOGRAPHIC CUSTODY & EXTRACTION HELPERS
+# 3. CRYPTOGRAPHIC CUSTODY & ENTITY EXTRACTION HELPERS
 # ---------------------------------------------------------
 def now_ist() -> str:
     return datetime.now(IST).strftime("%Y-%m-%d %H:%M:%S IST")
@@ -518,14 +518,14 @@ def analyze_scam_text(text: str):
         low = line.lower()
         matched_cats = []
         matched_terms = []
-        legal_sections = []
+        offense_sections = []
         for cat, words in SCAM_PATTERNS.items():
             hits = [w for w in words if w in low]
             if hits:
                 matched_cats.append(cat)
                 matched_terms.extend(hits)
-                if cat in BNS_LEGAL_MAP:
-                    legal_sections.append(BNS_LEGAL_MAP[cat])
+                if cat in BNS_OFFENSE_MAP:
+                    offense_sections.append(BNS_OFFENSE_MAP[cat])
         if matched_cats:
             score = min(98, 45 + len(matched_terms) * 14)
             findings.append(
@@ -533,7 +533,7 @@ def analyze_scam_text(text: str):
                     "line_no": line_no,
                     "line": line.strip(),
                     "categories": ", ".join(matched_cats),
-                    "applicable_law": " | ".join(sorted(set(legal_sections))),
+                    "fir_sections": " | ".join(sorted(set(offense_sections))),
                     "triggers": ", ".join(sorted(set(matched_terms))),
                     "risk_score": score,
                 }
@@ -575,7 +575,7 @@ def analyze_wav_audio(wav_bytes: bytes):
         return fallback_env, 4.5, 76
 
 # ---------------------------------------------------------
-# 5. SYNTHETIC DEMO CASE (INCLUDING INTL NUMBERS & BANK HOPS)
+# 5. SYNTHETIC DEMO CASE (INTL CALLERS, MULES & BANK HOPS)
 # ---------------------------------------------------------
 def load_synthetic_demo():
     keep_tint = st.session_state.get("soft_tint", False)
@@ -634,7 +634,7 @@ def run_diagnostics():
     checks.append(("International ISD Geo-Decoder (+855)", "Cambodia" in decode_intl_phone("+855964821904")[1]))
     checks.append(("IFSC & UPI Bank Decoder", "Axis Bank" in decode_ifsc_bank("UTIB000124")))
     scam_hit = analyze_scam_text("CBI Digital Arrest turant transfer karo")
-    checks.append(("Hinglish Scam & BNS Mapper", len(scam_hit) > 0 and "BNS" in scam_hit[0]["applicable_law"]))
+    checks.append(("Hinglish Scam & FIR Mapper", len(scam_hit) > 0 and "BNS" in scam_hit[0]["fir_sections"]))
     chain_ok, _ = verify_chain()
     checks.append(("Tamper-Evident Custody Ledger", chain_ok))
     st.session_state["test_results"] = checks
@@ -646,7 +646,7 @@ apply_creative_theme(st.session_state.get("soft_tint", False))
 
 with st.sidebar:
     st.markdown("### 🛡️ SAKSHYA Studio")
-    st.caption("Cyber Forensics • BNS 2023 • 1930 NCRP")
+    st.caption("Cyber Cell Forensics • BNS 2023 • 1930 NCRP")
 
     if st.button("✨ Load Live Syndicate Demo", use_container_width=True, type="primary"):
         load_synthetic_demo()
@@ -738,15 +738,15 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
         "📥 Evidence Vault & Upload",
         "🎙️ Text, Voice & Deepfake Lab",
         "🌍 Global Caller Geo-Radar & Bank Trail",
-        "📦 Custody, 1930 & Digital Dossier",
+        "📦 Custody, 1930 Freeze & Dossier",
     ]
 )
 
-# --- TAB 1: AI INVESTIGATOR, DEFENSE RED-TEAMER & ACTIVE HONEYPOT ---
+# --- TAB 1: AI INVESTIGATOR & ACTIVE 1930 SCAMMER BAIT ---
 with tab1:
     col_chat, col_tactical = st.columns([1.45, 1])
     with col_chat:
-        st.markdown("#### ✨ AI Forensic Co-Pilot & Bank Trail Analyst")
+        st.markdown("#### ✨ AI Cyber Cell Co-Pilot & Bank Trail Analyst")
         if not vault_items:
             st.info("Click **✨ Load Live Syndicate Demo** in the sidebar or add evidence in **Evidence Vault** to start.")
         else:
@@ -756,8 +756,8 @@ with tab1:
                 quick_q = "Identify all foreign/international phone numbers in the evidence, their country of origin, and how they link to the Indian mule bank accounts."
             if q_cols[1].button("🏦 Where was money split?", use_container_width=True):
                 quick_q = "Summarize how the stolen funds were distributed across different banks (Layer 1, Layer 2, and Layer 3) and which accounts are frozen vs active."
-            if q_cols[2].button("⚔️ Simulate Defense Attack", use_container_width=True):
-                quick_q = "Act as an aggressive defense lawyer: list the top 4 cross-examination challenges against our digital evidence and provide exact SHA-256 / BSA Section 63 rebuttals."
+            if q_cols[2].button("🔗 Syndicate Links & FIR", use_container_width=True):
+                quick_q = "Which UPI ID, bank handle, and phone number link multiple complaints together, and what BNS 2023 / IT Act sections apply for FIR registration?"
 
             for item in st.session_state.get("qa_history", []):
                 with st.chat_message("user"):
@@ -786,7 +786,7 @@ with tab1:
                             messages=[
                                 {
                                     "role": "system",
-                                    "content": "You are SAKSHYA AI, an elite cyber forensics analyst assisting Indian police. Cite Evidence IDs (e.g., EV-001), foreign ISD origins, bank IFSC codes, and UTR numbers accurately.",
+                                    "content": "You are SAKSHYA AI, an elite cyber forensics analyst assisting Indian Cyber Cell police officers. Cite Evidence IDs (e.g., EV-001), foreign ISD origins, bank IFSC codes, and UTR numbers accurately.",
                                 },
                                 {
                                     "role": "user",
@@ -895,7 +895,7 @@ with tab3:
             if findings:
                 col_f1, col_f2 = st.columns([1.4, 1])
                 with col_f1:
-                    st.markdown("#### Detected Coercion & BNS 2023 / IT Act Sections")
+                    st.markdown("#### Detected Coercion & FIR Offense Sections")
                     st.dataframe(pd.DataFrame(findings), use_container_width=True, hide_index=True)
                 with col_f2:
                     st.markdown("#### Psychological Duress Escalation Curve")
@@ -924,10 +924,19 @@ with tab3:
                         st.plotly_chart(duress_fig, use_container_width=True)
 
             if entity_items:
-                st.markdown("#### Extracted Identifiers & Geo-Origin Intel")
+                st.markdown("#### Extracted Identifiers & Officer Verification")
                 ent_df = pd.DataFrame(entity_items)
                 show_cols = [c for c in ["type", "value", "geo_origin", "provider_intel", "source_id", "victim"] if c in ent_df.columns]
                 st.dataframe(ent_df[show_cols], use_container_width=True, hide_index=True)
+
+                r_col1, r_col2, r_col3 = st.columns([2, 1.5, 1])
+                unique_vals = sorted({e.get("value", "") for e in entity_items})
+                target_ent = r_col1.selectbox("Verify Identifier for 1930 Freeze / FIR", unique_vals)
+                review_status = r_col2.selectbox("Officer Decision", ["✅ Verified Suspect", "🚨 Priority I4C Escalation", "⚪ False Positive"])
+                if r_col3.button("Log Decision", use_container_width=True):
+                    st.session_state.setdefault("reviews", {})[target_ent] = review_status
+                    log_custody("OFFICER-01", "ENTITY_REVIEW", target_ent, review_status)
+                    st.success(f"Logged {review_status} for {target_ent}")
 
     with sub_t2:
         st.markdown("#### Acoustic Stress & AI Voice-Clone Anomaly Detector")
@@ -960,7 +969,7 @@ with tab3:
                 w_fig.update_layout(title="Simulated 'CBI Digital Arrest' Call Waveform (Flat Prosody Flagged)", height=260, margin=dict(l=10, r=10, t=35, b=10), paper_bgcolor="rgba(0,0,0,0)")
                 st.plotly_chart(w_fig, use_container_width=True)
 
-# --- TAB 4: GLOBAL CALLER GEO-RADAR & MULTI-BANK DISPERSION TRAIL ---
+# --- TAB 4: GLOBAL CALLER GEO-RADAR, NETWORK & MULTI-BANK TRAIL ---
 with tab4:
     st.markdown("#### 🌍 International & Domestic Caller Geo-Location Tracker")
     st.caption("Automatically geolocates foreign ISD numbers (+855 Cambodia, +971 UAE, +92 Pakistan, +1 USA/VOIP) or test any suspect phone number live below:")
@@ -1023,31 +1032,4 @@ with tab4:
             showcountries=True,
             countrycolor="#CBD5E1",
         )
-        geo_fig.update_layout(height=360, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)")
-        st.plotly_chart(geo_fig, use_container_width=True)
-
-    st.divider()
-
-    st.markdown("#### 💸 Multi-Layer Bank Fund Dispersion Tracker (Layer 1 → Layer 2 → Layer 3 Exit)")
-    st.caption("Tracks how stolen funds were split across downstream bank accounts (Axis, HDFC, SBI, ICICI, YES Bank), ATM withdrawals, and crypto exchanges.")
-
-    with st.expander("➕ Add / Import NPCI Bank Layer Hop (UTR / IFSC Trail)"):
-        with st.form("add_hop_form", clear_on_submit=True):
-            h_c1, h_c2, h_c3, h_c4 = st.columns(4)
-            hop_layer = h_c1.selectbox("Layer Stage", ["Layer 1 (Initial Mule)", "Layer 2 (Split Hop)", "Layer 3 (Exit / Cashout)"])
-            hop_from = h_c2.text_input("From Account", placeholder="Axis Mule #9182")
-            hop_to = h_c3.text_input("To Account / Wallet", placeholder="HDFC Shell #7731")
-            hop_ifsc = h_c4.text_input("IFSC Code", placeholder="HDFC000412")
-            h_c5, h_c6, h_c7 = st.columns(3)
-            hop_amt = h_c5.number_input("Amount (INR)", min_value=100, value=25000, step=500)
-            hop_utr = h_c6.text_input("UTR / Txn Ref", placeholder="UTR435220991")
-            hop_stat = h_c7.selectbox("Freeze Status", ["Lien Marked", "Frozen (Hold)", "Active / Tracing", "Flagged to FIU-IND"])
-            if st.form_submit_button("Add Bank Hop to Trail", type="primary"):
-                if hop_from.strip() and hop_to.strip():
-                    st.session_state.setdefault("bank_hops", []).append(
-                        {
-                            "layer": hop_layer,
-                            "from_acct": hop_from.strip(),
-                            "to_acct": hop_to.strip(),
-                            "bank": decode_ifsc_bank(hop_ifsc),
-                            "ifsc": hop_ifsc.strip().upper() or "N/A",
+        geo_
