@@ -1079,4 +1079,90 @@ with tab5:
             }
             for i, r in enumerate(log_items)
         ]
-        
+        st.markdown("#### Instant Cyber Cell Exports & Printable Case Dossier")
+b1, b2, b3 = st.columns(3)
+if b1.button("📜 BSA Sec. 63(4) Hash Cert", type="primary", use_container_width=True):
+    st.session_state["cert_generated"] = True
+if b2.button("🚨 Multi-Bank 1930 / Sec. 94 Freeze", use_container_width=True):
+    st.session_state["ncrp_generated"] = True
+if b3.button("📦 One-Click Digital Case Dossier (.html)", use_container_width=True):
+    st.session_state["dossier_generated"] = True
+
+mule_upis = sorted({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
+suspect_phones = sorted({e.get("value", "") for e in entity_items if e.get("type") == "Phone"})
+ev_id_list = ", ".join([v.get("evidence_id", "") for v in vault_items])
+
+if st.session_state.get("cert_generated", False) and vault_items:
+    cert_lines = [
+        "CERTIFICATE UNDER SECTION 63(4) OF THE BHARATIYA SAKSHYA ADHINIYAM, 2023",
+        f"Generated On: {now_ist()} | Chain Integrity: {verify_chain()[1]}",
+        "-" * 65,
+    ]
+    for v in vault_items:
+        cert_lines.append(
+            f"ID: {v.get('evidence_id', '')} | Source: {v.get('source', '')} | Custodian: {v.get('by', '')}\n"
+            f"SHA-256 Digest: {v.get('sha256', '')}\n"
+        )
+    cert_text = "\n".join(cert_lines)
+    st.code(cert_text, language="text")
+    st.download_button("Download BSA Sec. 63 Certificate", cert_text, "BSA_Section_63_Certificate.txt")
+
+if st.session_state.get("ncrp_generated", False) and vault_items:
+    hop_lines = [
+        f"   - [{h.get('layer')}] {h.get('bank')} ({h.get('ifsc')}): {h.get('to_acct')} | INR {h.get('amount_inr'):,} | UTR: {h.get('utr')} [{h.get('status')}]"
+        for h in bank_hops
+    ]
+    freeze_text = "\n".join([
+        "URGENT MULTI-BANK NOTICE UNDER SECTION 94 BNSS / I4C 1930 FREEZE PROTOCOL",
+        f"Date/Time: {now_ist()} | Total Flagged Fraud Value: INR {total_amt:,.2f}",
+        "-" * 65,
+        "To: Nodal Officers (NPCI / Axis / HDFC / ICICI / SBI / YES Bank)",
+        f"1. Primary Mule UPI / Wallets: {', '.join(mule_upis) if mule_upis else 'None'}",
+        f"2. Suspected Numbers: {', '.join(suspect_phones) if suspect_phones else 'None'}",
+        "3. Traced Downstream Bank Dispersion Trail:",
+        *(hop_lines if hop_lines else ["   - No downstream hops logged yet."]),
+        f"4. Sealed Evidence IDs: {ev_id_list}",
+        "Action Requested: Immediate debit freeze across all Layer-1/Layer-2 beneficiary accounts and KYC/IP log preservation.",
+    ])
+    st.code(freeze_text, language="text")
+    st.download_button("Download Multi-Bank Sec. 94 Freeze Notice", freeze_text, "MultiBank_Sec94_Freeze_Notice.txt")
+
+if st.session_state.get("dossier_generated", False) and vault_items:
+    upis_str = ", ".join(mule_upis) if mule_upis else "None"
+    phones_str = ", ".join(suspect_phones) if suspect_phones else "None"
+    vault_rows_html = "".join(
+        [
+            f"<tr><td>{v.get('evidence_id')}</td><td>{v.get('source')}</td><td>{v.get('by')}</td><td><code>{v.get('sha256')}</code></td></tr>"
+            for v in vault_items
+        ]
+    )
+    hop_rows_html = "".join(
+        [
+            f"<tr><td>{h.get('layer')}</td><td>{h.get('bank')} ({h.get('ifsc')})</td><td>{h.get('to_acct')}</td><td>INR {h.get('amount_inr'):,}</td><td>{h.get('utr')}</td><td>{h.get('status')}</td></tr>"
+            for h in bank_hops
+        ]
+    )
+    html_dossier = (
+        "<html><head><title>SAKSHYA Digital Case Dossier</title>"
+        "<style>body{font-family:Arial,sans-serif;padding:32px;color:#0F172A;}"
+        "h1{color:#4F46E5;border-bottom:2px solid #4F46E5;padding-bottom:8px;}"
+        "table{width:100%;border-collapse:collapse;margin-top:12px;margin-bottom:20px;}"
+        "th,td{border:1px solid #CBD5E1;padding:9px;text-align:left;font-size:13px;}"
+        "th{background:#F1F5F9;}"
+        ".box{background:#F8FAFC;border-left:4px solid #4F46E5;padding:14px;margin:16px 0;}</style></head><body>"
+        "<h1>SAKSHYA | Complete Cyber Forensics & Multi-Bank Trail Dossier</h1>"
+        f"<p><b>Generated:</b> {now_ist()} | <b>Chain Integrity:</b> {verify_chain()[1]} | <b>Total Fraud Value:</b> INR {total_amt:,.2f}</p>"
+        f"<div class='box'><b>Suspected Mule UPIs / Wallets:</b> {upis_str}<br/><b>Suspected Phone Numbers:</b> {phones_str}</div>"
+        "<h3>1. Multi-Layer Bank Fund Dispersion Trail (Layer 1 to Layer 3)</h3>"
+        f"<table><tr><th>Layer</th><th>Bank (IFSC)</th><th>Beneficiary Account</th><th>Amount</th><th>UTR / Ref</th><th>Status</th></tr>{hop_rows_html}"
+        "<h3>2. Cryptographically Sealed Evidence Vault (BSA Sec. 63)</h3>"
+        f"<table><tr><th>ID</th><th>Source</th><th>Custodian</th><th>SHA-256 Digest</th></tr>{vault_rows_html}"
+        "</body></html>"
+    )
+    st.download_button(
+        "⬇️ Download Printable Digital Case Dossier (.html)",
+        html_dossier,
+        "SAKSHYA_Case_Dossier.html",
+        mime="text/html",
+    )
+
