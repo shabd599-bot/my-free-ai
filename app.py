@@ -4,7 +4,11 @@ import json
 import re
 from datetime import datetime, timezone, timedelta
 import pandas as pd
-import plotly.express as px
+
+try:
+    import plotly.express as px
+except ImportError:
+    px = None
 
 try:
     from groq import Groq
@@ -37,14 +41,15 @@ DEFAULT_STATE = {
     "dark_mode": False,
     "test_results": None,
 }
+
+# Safely initialize ALL keys even if session_state already exists from an older version
 for k, v in DEFAULT_STATE.items():
     if k not in st.session_state:
-        st.session_state[k] = v
+        st.session_state[k] = {} if isinstance(v, dict) else ([] if isinstance(v, list) else v)
 
 
 def apply_theme(dark: bool):
     if dark:
-        # Deep Charcoal (ChatGPT / Claude Dark Mode)
         bg = "#171717"
         sidebar_bg = "#111111"
         card = "#212121"
@@ -55,7 +60,6 @@ def apply_theme(dark: bool):
         pill_bg = "#2A2522"
         highlight_bg = "rgba(217, 119, 87, 0.18)"
     else:
-        # Warm Alabaster (Claude Light Mode)
         bg = "#FAF9F5"
         sidebar_bg = "#F3F2EC"
         card = "#FFFFFF"
@@ -69,10 +73,8 @@ def apply_theme(dark: bool):
     st.markdown(
         f"""
         <style>
-        @import url('https://googleapis.com');
-
         html, body, [class*="css"] {{
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }}
         .stApp {{
             background-color: {bg};
@@ -115,44 +117,13 @@ def apply_theme(dark: bool):
             border: 1px solid {border};
             padding: 14px 18px;
             border-radius: 12px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-        }}
-        [data-testid="stMetricLabel"] {{
-            font-size: 0.8rem;
-            color: {subtext};
-            font-weight: 500;
-        }}
-        [data-testid="stMetricValue"] {{
-            font-size: 1.5rem;
-            font-weight: 600;
-            color: {text};
-        }}
-        .stTabs [data-baseweb="tab-list"] {{
-            gap: 6px;
-            border-bottom: 1px solid {border};
-            padding-bottom: 6px;
-        }}
-        .stTabs [data-baseweb="tab"] {{
-            border-radius: 8px;
-            padding: 6px 14px;
-            font-size: 0.88rem;
-            font-weight: 500;
-            color: {subtext};
-            background: transparent;
-            border: none;
-        }}
-        .stTabs [aria-selected="true"] {{
-            background-color: {card} !important;
-            color: {text} !important;
-            border: 1px solid {border} !important;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
         }}
         .source-line-box {{
             background-color: {card};
             border: 1px solid {border};
             padding: 16px;
             border-radius: 12px;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: monospace;
             font-size: 0.85rem;
             line-height: 1.7;
         }}
@@ -162,23 +133,6 @@ def apply_theme(dark: bool):
             padding: 3px 8px;
             border-radius: 4px;
             font-weight: 500;
-        }}
-        .stButton > button {{
-            border-radius: 8px;
-            font-weight: 500;
-            border: 1px solid {border};
-            transition: all 0.15s ease;
-        }}
-        .stButton > button[kind="primary"] {{
-            background-color: {accent};
-            color: #FFFFFF;
-            border: none;
-        }}
-        div[data-testid="stForm"] {{
-            background-color: {card};
-            border: 1px solid {border};
-            border-radius: 12px;
-            padding: 1.25rem;
         }}
         </style>
         """,
@@ -198,7 +152,8 @@ def sha256_str(data: str) -> str:
 
 
 def log_custody(actor: str, action: str, obj_id: str, details: str):
-    prev = st.session_state.log[-1]["hash"] if st.session_state.log else "GENESIS"
+    log_list = st.session_state.setdefault("log", [])
+    prev = log_list[-1].get("hash", "GENESIS") if log_list else "GENESIS"
     rec = {
         "event": {
             "actor": actor,
@@ -210,14 +165,16 @@ def log_custody(actor: str, action: str, obj_id: str, details: str):
         "prev_hash": prev,
     }
     rec["hash"] = sha256_str(json.dumps(rec, sort_keys=True))
-    st.session_state.log.append(rec)
+    log_list.append(rec)
 
 
-def verify_chain() -> tuple[bool, str]:
-    if st.session_state.tamper_demo:
+def verify_chain():
+    if st.session_state.get("tamper_demo", False):
         return False, "TAMPER DETECTED at Block #2: Hash mismatch (Simulated Audit Check)"
     prev = "GENESIS"
-    for idx, r in enumerate(st.session_state.log):
+    for idx, r in enumerate(st.session_state.get("log", [])):
+        if "event" not in r or "prev_hash" not in r or "hash" not in r:
+            continue
         payload = {"event": r["event"], "prev_hash": r["prev_hash"]}
         check = sha256_str(json.dumps(payload, sort_keys=True))
         if r["prev_hash"] != prev or check != r["hash"]:
@@ -232,11 +189,12 @@ def normalize_phone(raw: str) -> str:
 
 
 def extract_entities_from_text(ev_id: str, text: str):
+    entities_list = st.session_state.setdefault("entities", [])
+    payments_list = st.session_state.setdefault("payments", [])
     lines = text.splitlines()
     for line_no, line in enumerate(lines, start=1):
-        # UPI IDs
         for u in set(re.findall(r"[a-zA-Z0-9.\-_]{2,}@[a-zA-Z]{2,}", line)):
-            st.session_state.entities.append(
+            entities_list.append(
                 {
                     "type": "UPI ID",
                     "value": u.lower(),
@@ -245,9 +203,8 @@ def extract_entities_from_text(ev_id: str, text: str):
                     "snippet": line.strip(),
                 }
             )
-        # Indian Mobile Numbers
         for p in set(re.findall(r"(?:\+91[\-\s]?)?[6-9]\d{9}", line)):
-            st.session_state.entities.append(
+            entities_list.append(
                 {
                     "type": "Phone",
                     "value": normalize_phone(p),
@@ -256,9 +213,8 @@ def extract_entities_from_text(ev_id: str, text: str):
                     "snippet": line.strip(),
                 }
             )
-        # Impersonated Aliases
         for alias in re.findall(r"(?:Inspector|DCP|Officer|CBI|RBI)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?", line):
-            st.session_state.entities.append(
+            entities_list.append(
                 {
                     "type": "Alias",
                     "value": alias.strip(),
@@ -267,9 +223,8 @@ def extract_entities_from_text(ev_id: str, text: str):
                     "snippet": line.strip(),
                 }
             )
-        # Crypto Wallets (TRC20 / ERC20)
         for wallet in re.findall(r"\b(?:T[A-Za-z1-9]{33}|0x[a-fA-F0-9]{40})\b", line):
-            st.session_state.entities.append(
+            entities_list.append(
                 {
                     "type": "Crypto Wallet",
                     "value": wallet,
@@ -278,10 +233,9 @@ def extract_entities_from_text(ev_id: str, text: str):
                     "snippet": line.strip(),
                 }
             )
-        # Monetary Amounts (INR)
         for amt in re.findall(r"(?:Rs\.?|INR|₹)\s?([\d,]+)", line, flags=re.IGNORECASE):
             clean_amt = int(amt.replace(",", ""))
-            st.session_state.payments.append(
+            payments_list.append(
                 {
                     "evidence_id": ev_id,
                     "amount_inr": clean_amt,
@@ -292,7 +246,9 @@ def extract_entities_from_text(ev_id: str, text: str):
 
 
 def seal_evidence(source: str, custodian: str, text: str, clock_tz: str = "IST (UTC+05:30)", event_ts: str = ""):
-    ev_id = f"EV-{len(st.session_state.vault) + 1:03d}"
+    vault_list = st.session_state.setdefault("vault", [])
+    timeline_list = st.session_state.setdefault("timeline", [])
+    ev_id = f"EV-{len(vault_list) + 1:03d}"
     h = sha256_str(text.strip())
     entry = {
         "evidence_id": ev_id,
@@ -305,16 +261,16 @@ def seal_evidence(source: str, custodian: str, text: str, clock_tz: str = "IST (
         "event_ts": event_ts or now_ist(),
         "text": text.strip(),
     }
-    st.session_state.vault.append(entry)
+    vault_list.append(entry)
     log_custody("SYSTEM-M1", "INTAKE_SEAL", ev_id, f"SHA256={h[:16]}")
     extract_entities_from_text(ev_id, text.strip())
-    st.session_state.timeline.append(
+    timeline_list.append(
         {
             "evidence_id": ev_id,
             "source": source,
             "raw_timestamp": event_ts if event_ts else "MISSING",
             "source_clock": clock_tz,
-            "summary": text.strip().splitlines()[0][:70],
+            "summary": text.strip().splitlines()[0][:70] if text.strip() else "",
         }
     )
     return entry
@@ -347,7 +303,7 @@ SCAM_PATTERNS = {
 }
 
 
-def analyze_scam_text(text: str) -> list[dict]:
+def analyze_scam_text(text: str):
     findings = []
     for line_no, line in enumerate(text.splitlines(), start=1):
         low = line.lower()
@@ -415,7 +371,7 @@ def load_synthetic_demo():
 # ---------------------------------------------------------
 # 5. SIDEBAR & MAIN UI RENDERING
 # ---------------------------------------------------------
-apply_theme(st.session_state.dark_mode)
+apply_theme(st.session_state.get("dark_mode", False))
 
 with st.sidebar:
     st.markdown("#### ⚖️ SAKSHYA Workspace")
@@ -433,13 +389,13 @@ with st.sidebar:
 
     st.divider()
     st.markdown("##### Appearance & Integrity")
-    dark_toggle = st.toggle("Dark Mode", value=st.session_state.dark_mode)
-    if dark_toggle != st.session_state.dark_mode:
-        st.session_state.dark_mode = dark_toggle
+    dark_toggle = st.toggle("Dark Mode", value=st.session_state.get("dark_mode", False))
+    if dark_toggle != st.session_state.get("dark_mode", False):
+        st.session_state["dark_mode"] = dark_toggle
         st.rerun()
 
-    st.session_state.tamper_demo = st.checkbox(
-        "Simulate Hash Tampering", value=st.session_state.tamper_demo
+    st.session_state["tamper_demo"] = st.checkbox(
+        "Simulate Hash Tampering", value=st.session_state.get("tamper_demo", False)
     )
     is_valid, status_msg = verify_chain()
     if is_valid:
@@ -450,7 +406,6 @@ with st.sidebar:
     st.divider()
     groq_api_key = st.text_input("Groq API Key", type="password", placeholder="gsk_...")
 
-# Clean Minimal Header
 st.markdown(
     """
     <div class="sakshya-header">
@@ -462,11 +417,14 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Top KPI Row
-total_ev = len(st.session_state.vault)
-total_ent = len(st.session_state.entities)
-total_amt = sum(p["amount_inr"] for p in st.session_state.payments)
-unique_upis = len({e["value"] for e in st.session_state.entities if e["type"] in ("UPI ID", "Crypto Wallet")})
+vault_items = st.session_state.get("vault", [])
+entity_items = st.session_state.get("entities", [])
+payment_items = st.session_state.get("payments", [])
+
+total_ev = len(vault_items)
+total_ent = len(entity_items)
+total_amt = sum(p.get("amount_inr", 0) for p in payment_items)
+unique_upis = len({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Sealed Artifacts", total_ev)
@@ -476,7 +434,6 @@ c4.metric("Flagged Demand", f"₹{total_amt:,.0f}")
 
 st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
-# Clean Pill Tabs
 tab1, tab2, tab3, tab4, tab5 = st.tabs(
     [
         "✨ AI Investigator",
@@ -487,24 +444,24 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
     ]
 )
 
-# --- TAB 1: CHATGPT / CLAUDE STYLE INVESTIGATOR ---
+# --- TAB 1: AI INVESTIGATOR ---
 with tab1:
-    if not st.session_state.vault:
-        st.info("Your vault is empty. Click **✨ Load Demo Fraud Case** in the sidebar or add evidence in **Evidence Vault** to start chatting with your case files.")
+    if not vault_items:
+        st.info("Your vault is empty. Click **✨ Load Demo Fraud Case** in the sidebar or add evidence in **Evidence Vault**.")
     else:
-        for item in st.session_state.qa_history:
+        for item in st.session_state.get("qa_history", []):
             with st.chat_message("user"):
-                st.write(item["q"])
+                st.write(item.get("q", ""))
             with st.chat_message("assistant"):
-                st.markdown(item["a"])
+                st.markdown(item.get("a", ""))
 
-        prompt = st.chat_input("Ask anything about the sealed evidence (e.g., 'Which UPI ID links Complainant 1 and Complainant 2?')...")
+        prompt = st.chat_input("Ask anything about the sealed evidence...")
         if prompt:
             with st.chat_message("user"):
                 st.write(prompt)
 
             context_blob = "\n\n".join(
-                [f"[{v['evidence_id']} - {v['source']}]\n{v['text']}" for v in st.session_state.vault]
+                [f"[{v.get('evidence_id', '')} - {v.get('source', '')}]\n{v.get('text', '')}" for v in vault_items]
             )
             if groq_api_key and Groq is not None:
                 try:
@@ -526,17 +483,17 @@ with tab1:
                 except Exception as exc:
                     answer = f"Groq API error: {exc}"
             else:
-                entities_found = sorted({f"`{e['value']}` ({e['type']})" for e in st.session_state.entities})
+                entities_found = sorted({f"`{e.get('value', '')}` ({e.get('type', '')})" for e in entity_items})
                 answer = (
-                    "**Instant Vault Summary** *(Add a Groq API key in the sidebar for deep LLM reasoning)*\n\n"
-                    f"- **Sealed Records:** {len(st.session_state.vault)} artifacts indexed\n"
+                    "**Instant Vault Summary** *(Add a Groq API key in the sidebar for deep conversational reasoning)*\n\n"
+                    f"- **Sealed Records:** {len(vault_items)} artifacts indexed\n"
                     f"- **Key Identifiers:** {', '.join(entities_found) if entities_found else 'None detected'}"
                 )
 
             with st.chat_message("assistant"):
                 st.markdown(answer)
 
-            st.session_state.qa_history.append({"q": prompt, "a": answer})
+            st.session_state.setdefault("qa_history", []).append({"q": prompt, "a": answer})
 
 # --- TAB 2: INTAKE & VAULT ---
 with tab2:
@@ -556,28 +513,25 @@ with tab2:
             entry = seal_evidence(src or "Manual Upload", cust, raw_text, event_ts=ev_time)
             st.success(f"Sealed **{entry['evidence_id']}** • `{entry['sha256']}`")
 
-    if st.session_state.vault:
+    if vault_items:
         st.markdown("#### Sealed Vault Records")
-        vault_df = pd.DataFrame(st.session_state.vault)[
-            ["evidence_id", "source", "by", "event_ts", "short_hash", "sha256"]
-        ]
-        st.dataframe(vault_df, use_container_width=True, hide_index=True)
+        vault_df = pd.DataFrame(vault_items)
+        display_cols = [c for c in ["evidence_id", "source", "by", "event_ts", "short_hash", "sha256"] if c in vault_df.columns]
+        st.dataframe(vault_df[display_cols], use_container_width=True, hide_index=True)
 
 # --- TAB 3: SCAM & AI FORENSICS ---
 with tab3:
-    if not st.session_state.vault:
+    if not vault_items:
         st.info("No evidence in vault yet.")
     else:
-        selected_ev_id = st.selectbox(
-            "Inspect Sealed Artifact",
-            [v["evidence_id"] for v in st.session_state.vault],
-        )
-        ev_obj = next(v for v in st.session_state.vault if v["evidence_id"] == selected_ev_id)
-        findings = analyze_scam_text(ev_obj["text"])
+        ev_ids = [v.get("evidence_id", f"EV-{i+1}") for i, v in enumerate(vault_items)]
+        selected_ev_id = st.selectbox("Inspect Sealed Artifact", ev_ids)
+        ev_obj = next((v for v in vault_items if v.get("evidence_id") == selected_ev_id), vault_items[0])
+        findings = analyze_scam_text(ev_obj.get("text", ""))
         flagged_lines = {f["line_no"] for f in findings}
 
         html_lines = ['<div class="source-line-box">']
-        for idx, line in enumerate(ev_obj["text"].splitlines(), start=1):
+        for idx, line in enumerate(ev_obj.get("text", "").splitlines(), start=1):
             cls = ' class="highlight-line"' if idx in flagged_lines else ""
             html_lines.append(f"<div{cls}><b>{idx:02d}</b> &nbsp; {line}</div>")
         html_lines.append("</div>")
@@ -587,86 +541,88 @@ with tab3:
             st.markdown("#### Detected Fraud, Coercion & AI Signals")
             st.dataframe(pd.DataFrame(findings), use_container_width=True, hide_index=True)
 
-        if st.session_state.entities:
-            st.markdown("#### Extracted Identifiers (UPI, Phones, Aliases, Crypto Wallets)")
-            st.dataframe(pd.DataFrame(st.session_state.entities), use_container_width=True, hide_index=True)
+        if entity_items:
+            st.markdown("#### Extracted Identifiers")
+            st.dataframe(pd.DataFrame(entity_items), use_container_width=True, hide_index=True)
 
 # --- TAB 4: SYNDICATE LINKS & TIMELINE ---
 with tab4:
-    if not st.session_state.entities:
+    if not entity_items:
         st.info("Ingest evidence to map cross-complaint entity links.")
     else:
-        ent_df = pd.DataFrame(st.session_state.entities)
-        grouped = (
-            ent_df.groupby(["type", "value"])
-            .agg(
-                appearances=("source_id", "count"),
-                linked_evidence=("source_id", lambda x: ", ".join(sorted(set(x)))),
+        ent_df = pd.DataFrame(entity_items)
+        if {"type", "value", "source_id"}.issubset(ent_df.columns):
+            grouped = (
+                ent_df.groupby(["type", "value"])
+                .agg(
+                    appearances=("source_id", "count"),
+                    linked_evidence=("source_id", lambda x: ", ".join(sorted(set(x)))),
+                )
+                .reset_index()
+                .sort_values(by="appearances", ascending=False)
             )
-            .reset_index()
-            .sort_values(by="appearances", ascending=False)
-        )
-        st.markdown("#### Shared Identifiers Across Complaints (Syndicate Links)")
-        st.dataframe(grouped, use_container_width=True, hide_index=True)
+            st.markdown("#### Shared Identifiers Across Complaints (Syndicate Links)")
+            st.dataframe(grouped, use_container_width=True, hide_index=True)
 
-        fig = px.bar(
-            grouped,
-            x="value",
-            y="appearances",
-            color="type",
-            title="Identifier Frequency Across Evidence",
-            labels={"value": "Identifier", "appearances": "Occurrences"},
-            color_discrete_sequence=["#C96442", "#4A7C59", "#5B7C99", "#8E6C88"],
-        )
-        fig.update_layout(
-            plot_bgcolor="rgba(0,0,0,0)",
-            paper_bgcolor="rgba(0,0,0,0)",
-            font_family="Inter",
-        )
-        st.plotly_chart(fig, use_container_width=True)
+            if px is not None:
+                fig = px.bar(
+                    grouped,
+                    x="value",
+                    y="appearances",
+                    color="type",
+                    title="Identifier Frequency Across Evidence",
+                    labels={"value": "Identifier", "appearances": "Occurrences"},
+                    color_discrete_sequence=["#C96442", "#4A7C59", "#5B7C99", "#8E6C88"],
+                )
+                fig.update_layout(plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)")
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.bar_chart(grouped.set_index("value")["appearances"])
 
-        if st.session_state.timeline:
+        timeline_items = st.session_state.get("timeline", [])
+        if timeline_items:
             st.markdown("#### Chronological Timeline")
-            st.dataframe(pd.DataFrame(st.session_state.timeline), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(timeline_items), use_container_width=True, hide_index=True)
 
 # --- TAB 5: CUSTODY, BSA 63 & 1930 NCRP FREEZE NOTICE ---
 with tab5:
-    if not st.session_state.log:
+    log_items = st.session_state.get("log", [])
+    if not log_items:
         st.info("Custody ledger is empty.")
     else:
         st.markdown("#### Cryptographic Chain of Custody")
         flat_logs = [
             {
                 "Block": i + 1,
-                "Timestamp": r["event"]["time"],
-                "Actor": r["event"]["actor"],
-                "Action": r["event"]["action"],
-                "Object ID": r["event"]["id"],
-                "Details": r["event"]["details"],
-                "Prev Hash": r["prev_hash"][:12] + "...",
-                "Block Hash": r["hash"][:12] + "...",
+                "Timestamp": r.get("event", {}).get("time", ""),
+                "Actor": r.get("event", {}).get("actor", ""),
+                "Action": r.get("event", {}).get("action", ""),
+                "Object ID": r.get("event", {}).get("id", ""),
+                "Details": r.get("event", {}).get("details", ""),
+                "Prev Hash": r.get("prev_hash", "")[:12] + "...",
+                "Block Hash": r.get("hash", "")[:12] + "...",
             }
-            for i, r in enumerate(st.session_state.log)
+            for i, r in enumerate(log_items)
         ]
         st.dataframe(pd.DataFrame(flat_logs), use_container_width=True, hide_index=True)
 
         col_btn1, col_btn2 = st.columns(2)
         if col_btn1.button("Generate BSA Section 63(4) Certificate", type="primary", use_container_width=True):
-            st.session_state.cert_generated = True
+            st.session_state["cert_generated"] = True
         if col_btn2.button("Draft Urgent 1930 / Sec. 94 BNSS Bank Freeze Notice", use_container_width=True):
-            st.session_state.ncrp_generated = True
+            st.session_state["ncrp_generated"] = True
 
-        if st.session_state.cert_generated and st.session_state.vault:
+        if st.session_state.get("cert_generated", False) and vault_items:
             cert_lines = [
                 "CERTIFICATE UNDER SECTION 63(4) OF THE BHARATIYA SAKSHYA ADHINIYAM, 2023",
                 f"Generated On: {now_ist()}",
                 f"Chain Integrity Status: {verify_chain()[1]}",
                 "-" * 65,
             ]
-            for v in st.session_state.vault:
+            for v in vault_items:
                 cert_lines.append(
-                    f"ID: {v['evidence_id']} | Source: {v['source']} | Custodian: {v['by']}\n"
-                    f"SHA-256 Digest: {v['sha256']}\n"
+                    f"ID: {v.get('evidence_id', '')} | Source: {v.get('source', '')} | Custodian: {v.get('by', '')}\n"
+                    f"SHA-256 Digest: {v.get('sha256', '')}\n"
                 )
             cert_text = "\n".join(cert_lines)
             st.code(cert_text, language="text")
@@ -677,9 +633,9 @@ with tab5:
                 mime="text/plain",
             )
 
-        if st.session_state.ncrp_generated and st.session_state.vault:
-            mule_upis = sorted({e["value"] for e in st.session_state.entities if e["type"] in ("UPI ID", "Crypto Wallet")})
-            suspect_phones = sorted({e["value"] for e in st.session_state.entities if e["type"] == "Phone"})
+        if st.session_state.get("ncrp_generated", False) and vault_items:
+            mule_upis = sorted({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
+            suspect_phones = sorted({e.get("value", "") for e in entity_items if e.get("type") == "Phone"})
             freeze_lines = [
                 "URGENT NOTICE UNDER SECTION 94 BNSS / I4C 1930 GOLDEN-HOUR FREEZE PROTOCOL",
                 f"Date/Time: {now_ist()}",
@@ -690,7 +646,7 @@ with tab5:
                 "",
                 f"1. Suspected Mule UPI / Wallet IDs: {', '.join(mule_upis) if mule_upis else 'None'}",
                 f"2. Suspected Fraudulent Numbers: {', '.join(suspect_phones) if suspect_phones else 'None'}",
-                f"3. Supporting Sealed Evidence IDs: {', '.join([v['evidence_id'] for v in st.session_state.vault])}",
+                f"3. Supporting Sealed Evidence IDs: {', '.join([v.get('evidence_id', '') for v in vault_items])}",
                 "",
                 "Action Requested: Place immediate lien/debit freeze on the above accounts and furnish account opening KYC, IP logs, and linked beneficiary trail.",
             ]
