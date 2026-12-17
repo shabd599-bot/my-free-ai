@@ -1088,4 +1088,3 @@ with tab5:
             st.session_state["dossier_generated"] = True
 
         mule_upis = sorted({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
-        suspect_phones = sorted({e.get("value", "") for e in
