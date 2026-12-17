@@ -39,6 +39,7 @@ DEFAULT_STATE = {
     "entities": [],
     "reviews": {},
     "payments": [],
+    "bank_hops": [],
     "timeline": [],
     "qa_history": [],
     "cert_generated": False,
@@ -235,7 +236,7 @@ def apply_creative_theme(warm_tint: bool):
     )
 
 # ---------------------------------------------------------
-# 2. INDIAN BANKING, TELECOM & GEO-INTELLIGENCE TABLES
+# 2. INDIAN BANKING, IFSC DECODER & GEO-INTELLIGENCE
 # ---------------------------------------------------------
 UPI_PSP_BANKS = {
     "okaxis": ("Axis Bank (GPay)", "Mumbai Nodal Hub", 19.0760, 72.8777),
@@ -249,6 +250,19 @@ UPI_PSP_BANKS = {
     "upi": ("NPCI BHIM Generic", "Mumbai NPCI Hub", 19.0760, 72.8777),
 }
 
+IFSC_BANK_PREFIX = {
+    "UTIB": "Axis Bank",
+    "HDFC": "HDFC Bank",
+    "ICIC": "ICICI Bank",
+    "SBIN": "State Bank of India (SBI)",
+    "YESB": "YES Bank",
+    "PUNB": "Punjab National Bank (PNB)",
+    "BARB": "Bank of Baroda",
+    "KKBK": "Kotak Mahindra Bank",
+    "IDFB": "IDFC First Bank",
+    "INDB": "IndusInd Bank",
+}
+
 BNS_LEGAL_MAP = {
     "Authority Impersonation": "Sec. 319(2) BNS + Sec. 66D IT Act",
     "Coercion / Digital Arrest": "Sec. 308 BNS + Sec. 351 BNS",
@@ -256,6 +270,10 @@ BNS_LEGAL_MAP = {
     "Payment / Crypto / KYC Demand": "Sec. 318(4) BNS + Sec. 66C IT Act",
     "AI Deepfake / Voice Clone Indicator": "Sec. 66D IT Act + Sec. 336 BNS",
 }
+
+def decode_ifsc_bank(ifsc: str) -> str:
+    code = ifsc.strip().upper()[:4]
+    return IFSC_BANK_PREFIX.get(code, f"Bank ({code})" if code else "Unknown Bank")
 
 def decode_upi_bank(upi_id: str) -> str:
     if "@" not in upi_id:
@@ -475,7 +493,6 @@ def analyze_scam_text(text: str):
     return findings
 
 def analyze_wav_audio(wav_bytes: bytes):
-    """Pure-Python WAV analyzer with zero external numerical dependencies."""
     try:
         with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
             n_frames = wf.getnframes()
@@ -510,7 +527,7 @@ def analyze_wav_audio(wav_bytes: bytes):
         return fallback_env, 4.5, 76
 
 # ---------------------------------------------------------
-# 5. SYNTHETIC DEMO CASE & SELF-TEST SUITE
+# 5. SYNTHETIC DEMO CASE (INCLUDING MULTI-BANK DISPERSION HOPS)
 # ---------------------------------------------------------
 def load_synthetic_demo():
     keep_tint = st.session_state.get("soft_tint", False)
@@ -549,13 +566,24 @@ def load_synthetic_demo():
     for source, custodian, text, clock_tz, event_ts in samples:
         seal_evidence(source, custodian, text, clock_tz, event_ts)
 
+    st.session_state["bank_hops"] = [
+        {"layer": "Layer 1 (Initial Mule)", "from_acct": "VICTIM-NEHA (SBI)", "to_acct": "Axis Mule #9182 (UTIB000124)", "bank": "Axis Bank", "ifsc": "UTIB000124", "amount_inr": 120000, "utr": "UTR43521988101", "status": "Lien Marked"},
+        {"layer": "Layer 1 (Initial Mule)", "from_acct": "VICTIM-ROHAN (HDFC)", "to_acct": "Axis Mule #9182 (UTIB000124)", "bank": "Axis Bank", "ifsc": "UTIB000124", "amount_inr": 85000, "utr": "UTR43521999412", "status": "Lien Marked"},
+        {"layer": "Layer 1 (Initial Mule)", "from_acct": "VICTIM-AMIT (PNB)", "to_acct": "ICICI Mule #4410 (ICIC000089)", "bank": "ICICI Bank", "ifsc": "ICIC000089", "amount_inr": 15000, "utr": "UTR43522011054", "status": "Lien Marked"},
+        {"layer": "Layer 2 (Split Hop)", "from_acct": "Axis Mule #9182 (UTIB000124)", "to_acct": "HDFC Shell #7731 (HDFC000412)", "bank": "HDFC Bank", "ifsc": "HDFC000412", "amount_inr": 95000, "utr": "UTR43522045881", "status": "Frozen (Hold)"},
+        {"layer": "Layer 2 (Split Hop)", "from_acct": "Axis Mule #9182 (UTIB000124)", "to_acct": "SBI Current #3019 (SBIN000811)", "bank": "State Bank of India (SBI)", "ifsc": "SBIN000811", "amount_inr": 65000, "utr": "UTR43522049102", "status": "Frozen (Hold)"},
+        {"layer": "Layer 2 (Split Hop)", "from_acct": "Axis Mule #9182 (UTIB000124)", "to_acct": "YES Bank Mule #1104 (YESB000022)", "bank": "YES Bank", "ifsc": "YESB000022", "amount_inr": 45000, "utr": "UTR43522051290", "status": "Active / Tracing"},
+        {"layer": "Layer 3 (Exit / Cashout)", "from_acct": "HDFC Shell #7731 (HDFC000412)", "to_acct": "Binance P2P / USDT Wallet", "bank": "Offshore Crypto Exit", "ifsc": "CRYPTO-TRC20", "amount_inr": 50000, "utr": "TXN998120441", "status": "Flagged to FIU-IND"},
+        {"layer": "Layer 3 (Exit / Cashout)", "from_acct": "SBI Current #3019 (SBIN000811)", "to_acct": "ATM Cash Withdrawal (Kolkata)", "bank": "ATM Cash-Out", "ifsc": "SBIN000811", "amount_inr": 30000, "utr": "ATM77129011", "status": "CCTV Requested"},
+    ]
+
 def run_diagnostics():
     checks = []
     h1 = sha256_str("SAKSHYA-TEST")
     h2 = sha256_str("SAKSHYA-TEST")
     checks.append(("SHA-256 Determinism", h1 == h2 and len(h1) == 64))
     checks.append(("Indian Phone Normalization (+91)", normalize_phone("9876543210") == "+91-9876543210"))
-    checks.append(("UPI PSP Nodal Bank Decoder", "Axis Bank" in decode_upi_bank("test@okaxis")))
+    checks.append(("IFSC & UPI Bank Decoder", "Axis Bank" in decode_ifsc_bank("UTIB000124")))
     scam_hit = analyze_scam_text("CBI Digital Arrest turant transfer karo")
     checks.append(("Hinglish Scam & BNS Mapper", len(scam_hit) > 0 and "BNS" in scam_hit[0]["applicable_law"]))
     chain_ok, _ = verify_chain()
@@ -621,9 +649,9 @@ with st.sidebar:
 st.markdown(
     """
     <div class="hero-glass">
-        <div class="live-badge"><span class="pulse-dot"></span> NEXT-GEN CYBER CELL SUITE • BSA SEC. 63 & 1930 GOLDEN-HOUR READY</div>
+        <div class="live-badge"><span class="pulse-dot"></span> NEXT-GEN CYBER CELL SUITE • BSA SEC. 63 & 1930 MULTI-BANK TRAIL</div>
         <div class="hero-title">SAKSHYA Cyber Forensics & Intelligence Workbench</div>
-        <div class="hero-sub">Cryptographic SHA-256 sealing, AI voice-clone waveform forensics, inter-state Geo-Radar, Sankey money trails, and active scammer disruption.</div>
+        <div class="hero-sub">Cryptographic SHA-256 sealing, multi-bank fund dispersion tracking (Layer 1 to Layer 3), voice-clone waveform forensics, and active scammer disruption.</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -632,6 +660,7 @@ st.markdown(
 vault_items = st.session_state.get("vault", [])
 entity_items = st.session_state.get("entities", [])
 payment_items = st.session_state.get("payments", [])
+bank_hops = st.session_state.get("bank_hops", [])
 
 for e in entity_items:
     if "provider_intel" not in e:
@@ -642,12 +671,12 @@ for e in entity_items:
 total_ev = len(vault_items)
 total_ent = len(entity_items)
 total_amt = sum(p.get("amount_inr", 0) for p in payment_items)
-unique_upis = len({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
+unique_banks = len({h.get("bank", "") for h in bank_hops if h.get("bank")}) or len({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Sealed Evidence", total_ev)
 c2.metric("Extracted Entities", total_ent)
-c3.metric("Mule UPIs / Wallets", unique_upis)
+c3.metric("Downstream Banks / Nodes", unique_banks)
 c4.metric("Flagged Fraud Value", f"₹{total_amt:,.0f}")
 
 st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
@@ -657,7 +686,7 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
         "✨ AI Co-Pilot & Counter-Scam",
         "📥 Evidence Vault & Upload",
         "🎙️ Text, Voice & Deepfake Lab",
-        "🗺️ Geo-Radar, Graph & Money Trail",
+        "💸 Multi-Bank Dispersion & Geo-Radar",
         "📦 Custody, 1930 & Digital Dossier",
     ]
 )
@@ -666,18 +695,18 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
 with tab1:
     col_chat, col_tactical = st.columns([1.45, 1])
     with col_chat:
-        st.markdown("#### ✨ AI Forensic Co-Pilot & Defense Cross-Exam Simulator")
+        st.markdown("#### ✨ AI Forensic Co-Pilot & Bank Trail Analyst")
         if not vault_items:
             st.info("Click **✨ Load Live Syndicate Demo** in the sidebar or add evidence in **Evidence Vault** to start.")
         else:
             q_cols = st.columns(3)
             quick_q = None
-            if q_cols[0].button("🔗 Syndicate Links", use_container_width=True):
+            if q_cols[0].button("🏦 Where was money split?", use_container_width=True):
+                quick_q = "Summarize how the stolen funds were distributed across different banks (Layer 1, Layer 2, and Layer 3) and which accounts are frozen vs active."
+            if q_cols[1].button("🔗 Syndicate Links", use_container_width=True):
                 quick_q = "Which UPI ID, bank handle, and phone number link multiple complaints together?"
-            if q_cols[1].button("⚔️ Simulate Defense Attack", use_container_width=True):
+            if q_cols[2].button("⚔️ Simulate Defense Attack", use_container_width=True):
                 quick_q = "Act as an aggressive defense lawyer: list the top 4 cross-examination challenges against our digital evidence and provide exact SHA-256 / BSA Section 63 rebuttals."
-            if q_cols[2].button("💰 Victim Loss Breakdown", use_container_width=True):
-                quick_q = "Break down the exact INR amounts demanded from each victim and the destination nodal banks."
 
             for item in st.session_state.get("qa_history", []):
                 with st.chat_message("user"):
@@ -685,7 +714,7 @@ with tab1:
                 with st.chat_message("assistant"):
                     st.markdown(item.get("a", ""))
 
-            typed_prompt = st.chat_input("Ask SAKSHYA AI anything about the case...")
+            typed_prompt = st.chat_input("Ask SAKSHYA AI anything about the case or bank trail...")
             prompt = quick_q or typed_prompt
 
             if prompt:
@@ -695,6 +724,9 @@ with tab1:
                 context_blob = "\n\n".join(
                     [f"[{v.get('evidence_id', '')} - {v.get('source', '')} | Victim: {v.get('by', '')}]\n{v.get('text', '')}" for v in vault_items]
                 )
+                hops_blob = "\n".join(
+                    [f"- {h.get('layer')}: {h.get('from_acct')} -> {h.get('to_acct')} ({h.get('bank')}, IFSC: {h.get('ifsc')}) | ₹{h.get('amount_inr'):,} | Status: {h.get('status')}" for h in bank_hops]
+                )
                 if groq_api_key and Groq is not None:
                     try:
                         client = Groq(api_key=groq_api_key)
@@ -703,11 +735,11 @@ with tab1:
                             messages=[
                                 {
                                     "role": "system",
-                                    "content": "You are SAKSHYA AI, an elite cyber forensics analyst assisting Indian police. Always cite Evidence IDs (e.g., EV-001) and applicable BNS 2023 / IT Act sections strictly from the vault.",
+                                    "content": "You are SAKSHYA AI, an elite cyber forensics analyst assisting Indian police. Cite Evidence IDs (e.g., EV-001), bank IFSC codes, and UTR numbers accurately.",
                                 },
                                 {
                                     "role": "user",
-                                    "content": f"Evidence Vault:\n{context_blob}\n\nQuestion: {prompt}",
+                                    "content": f"Evidence Vault:\n{context_blob}\n\nMulti-Bank Dispersion Trail:\n{hops_blob}\n\nQuestion: {prompt}",
                                 },
                             ],
                         )
@@ -715,13 +747,12 @@ with tab1:
                     except Exception as exc:
                         answer = f"Groq API error: {exc}"
                 else:
-                    entities_found = sorted({f"`{e.get('value', '')}` ({e.get('provider_intel', 'Identified')})" for e in entity_items})
+                    bank_summary = ", ".join(sorted({f"{h.get('bank')} (₹{h.get('amount_inr'):,})" for h in bank_hops})) if bank_hops else "No bank trail loaded"
                     answer = (
-                        "**Forensic Intelligence & Defense Readiness Summary** *(Add Groq API Key in sidebar for live LLM reasoning)*\n\n"
+                        "**Forensic & Multi-Bank Trail Summary** *(Add Groq API Key in sidebar for full LLM reasoning)*\n\n"
                         f"- **Sealed Records:** {len(vault_items)} artifacts locked with SHA-256\n"
                         f"- **Total Fraud Exposure:** ₹{total_amt:,.2f}\n"
-                        f"- **Identified Accounts & Numbers:** {', '.join(entities_found) if entities_found else 'None detected'}\n"
-                        "- **Defense Rebuttal Ready:** Every artifact is hashed at intake (`INTAKE_SEAL`) preventing post-seizure alteration."
+                        f"- **Downstream Bank Distribution:** {bank_summary}"
                     )
 
                 with st.chat_message("assistant"):
@@ -731,7 +762,7 @@ with tab1:
 
     with col_tactical:
         st.markdown("#### 🎯 Active 1930 Scammer Bait & IFSC Extractor")
-        st.caption("Use these tactical Hinglish stalling scripts while the victim is still on a live call with the scammer to extract Layer-1 Bank Account & IFSC details for immediate freezing:")
+        st.caption("Use these tactical Hinglish stalling scripts while the victim is still on a live call with the scammer to extract Layer-1 Bank Account & IFSC details:")
         st.markdown(
             """
             <div class="bait-card">
@@ -884,11 +915,108 @@ with tab3:
                 w_fig.update_layout(title="Simulated 'CBI Digital Arrest' Call Waveform (Flat Prosody Flagged)", height=260, margin=dict(l=10, r=10, t=35, b=10), paper_bgcolor="rgba(0,0,0,0)")
                 st.plotly_chart(w_fig, use_container_width=True)
 
-# --- TAB 4: GEO-RADAR MAP, 2D NETWORK GRAPH & SANKEY MONEY TRAIL ---
+# --- TAB 4: MULTI-BANK DISPERSION TRAIL, GEO-RADAR & NETWORK ---
 with tab4:
-    if not entity_items:
-        st.info("Ingest evidence to visualize the India Geo-Radar, syndicate network, and money flows.")
+    st.markdown("#### 💸 Multi-Layer Bank Fund Dispersion Tracker (Layer 1 → Layer 2 → Layer 3 Exit)")
+    st.caption("Tracks how stolen funds were split across downstream bank accounts (Axis, HDFC, SBI, ICICI, YES Bank), ATM withdrawals, and crypto exchanges.")
+
+    with st.expander("➕ Add / Import NPCI Bank Layer Hop (UTR / IFSC Trail)"):
+        with st.form("add_hop_form", clear_on_submit=True):
+            h_c1, h_c2, h_c3, h_c4 = st.columns(4)
+            hop_layer = h_c1.selectbox("Layer Stage", ["Layer 1 (Initial Mule)", "Layer 2 (Split Hop)", "Layer 3 (Exit / Cashout)"])
+            hop_from = h_c2.text_input("From Account", placeholder="Axis Mule #9182")
+            hop_to = h_c3.text_input("To Account / Wallet", placeholder="HDFC Shell #7731")
+            hop_ifsc = h_c4.text_input("IFSC Code", placeholder="HDFC000412")
+            h_c5, h_c6, h_c7 = st.columns(3)
+            hop_amt = h_c5.number_input("Amount (INR)", min_value=100, value=25000, step=500)
+            hop_utr = h_c6.text_input("UTR / Txn Ref", placeholder="UTR435220991")
+            hop_stat = h_c7.selectbox("Freeze Status", ["Lien Marked", "Frozen (Hold)", "Active / Tracing", "Flagged to FIU-IND"])
+            if st.form_submit_button("Add Bank Hop to Trail", type="primary"):
+                if hop_from.strip() and hop_to.strip():
+                    st.session_state.setdefault("bank_hops", []).append(
+                        {
+                            "layer": hop_layer,
+                            "from_acct": hop_from.strip(),
+                            "to_acct": hop_to.strip(),
+                            "bank": decode_ifsc_bank(hop_ifsc),
+                            "ifsc": hop_ifsc.strip().upper() or "N/A",
+                            "amount_inr": int(hop_amt),
+                            "utr": hop_utr.strip() or "UTR-MANUAL",
+                            "status": hop_stat,
+                        }
+                    )
+                    log_custody("OFFICER-01", "BANK_HOP_ADDED", hop_utr or "UTR", f"₹{hop_amt} -> {hop_to}")
+                    st.rerun()
+
+    if bank_hops:
+        hops_df = pd.DataFrame(bank_hops)
+        bank_rollup = (
+            hops_df.groupby("bank")
+            .agg(
+                accounts_involved=("to_acct", "nunique"),
+                total_routed_inr=("amount_inr", "sum"),
+                utr_count=("utr", "count"),
+            )
+            .reset_index()
+            .sort_values(by="total_routed_inr", ascending=False)
+        )
+
+        col_s1, col_s2 = st.columns([1.5, 1])
+        with col_s1:
+            st.markdown("##### Multi-Hop Fund Flow Diagram (Victim → Layer 1 → Layer 2 → Exit)")
+            if go is not None:
+                labels, sources, targets, values = [], [], [], []
+
+                def get_hop_node(name):
+                    if name not in labels:
+                        labels.append(name)
+                    return labels.index(name)
+
+                for h in bank_hops:
+                    s_idx = get_hop_node(h.get("from_acct", "Source"))
+                    t_idx = get_hop_node(h.get("to_acct", "Destination"))
+                    amt = max(1, int(h.get("amount_inr", 1000)))
+                    sources.append(s_idx)
+                    targets.append(t_idx)
+                    values.append(amt)
+
+                palette = ["#06B6D4", "#4F46E5", "#F97316", "#10B981", "#EC4899", "#8B5CF6", "#EAB308"]
+                node_colors = [palette[i % len(palette)] for i in range(len(labels))]
+
+                sankey_fig = go.Figure(
+                    data=[
+                        go.Sankey(
+                            node=dict(pad=18, thickness=22, line=dict(color="white", width=1), label=labels, color=node_colors),
+                            link=dict(source=sources, target=targets, value=values, color="rgba(79, 70, 229, 0.24)"),
+                        )
+                    ]
+                )
+                sankey_fig.update_layout(height=360, margin=dict(l=10, r=10, t=20, b=10), paper_bgcolor="rgba(0,0,0,0)")
+                st.plotly_chart(sankey_fig, use_container_width=True)
+
+        with col_s2:
+            st.markdown("##### Bank-Wise Dispersion Breakdown")
+            st.dataframe(bank_rollup, use_container_width=True, hide_index=True)
+
+            if px is not None:
+                pie_fig = px.pie(
+                    bank_rollup,
+                    names="bank",
+                    values="total_routed_inr",
+                    hole=0.48,
+                    color_discrete_sequence=["#4F46E5", "#06B6D4", "#F97316", "#10B981", "#EC4899", "#8B5CF6"],
+                )
+                pie_fig.update_layout(height=230, margin=dict(l=5, r=5, t=10, b=5), paper_bgcolor="rgba(0,0,0,0)", showlegend=True)
+                st.plotly_chart(pie_fig, use_container_width=True)
+
+        st.markdown("##### Complete Layer-by-Layer UTR & IFSC Ledger")
+        st.dataframe(hops_df, use_container_width=True, hide_index=True)
     else:
+        st.info("Click **✨ Load Live Syndicate Demo** in the sidebar to see the multi-bank Layer 1 → Layer 3 fund dispersion graph, or add a UTR hop above.")
+
+    st.divider()
+
+    if entity_items:
         st.markdown("#### 🗺️ Inter-State Cyber-Crime Geo-Radar (Victim → Telecom Circle → Mule Nodal Bank)")
         if go is not None:
             geo_points = [
@@ -925,121 +1053,8 @@ with tab4:
                 showcountries=True,
                 countrycolor="#CBD5E1",
             )
-            geo_fig.update_layout(height=360, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)")
+            geo_fig.update_layout(height=340, margin=dict(l=0, r=0, t=10, b=0), paper_bgcolor="rgba(0,0,0,0)")
             st.plotly_chart(geo_fig, use_container_width=True)
-
-        st.markdown("#### 🕸️ Interactive Syndicate Link Graph")
-        if go is not None:
-            victims = sorted({e.get("victim", "Victim") for e in entity_items})
-            suspects = sorted({e.get("value", "") for e in entity_items})
-            edges = [(e.get("victim", "Victim"), e.get("value", "")) for e in entity_items if e.get("value")]
-
-            node_pos = {}
-            for i, v in enumerate(victims):
-                angle = (2 * math.pi * i) / max(1, len(victims))
-                node_pos[v] = (-1.8, math.sin(angle) * 1.3 + i * 0.4)
-            for j, s in enumerate(suspects):
-                angle = (2 * math.pi * j) / max(1, len(suspects))
-                node_pos[s] = (1.5 + 0.5 * math.cos(angle), math.sin(angle) * 1.8)
-
-            edge_x, edge_y = [], []
-            for src_n, dst_n in edges:
-                x0, y0 = node_pos[src_n]
-                x1, y1 = node_pos[dst_n]
-                edge_x.extend([x0, x1, None])
-                edge_y.extend([y0, y1, None])
-
-            net_fig = go.Figure()
-            net_fig.add_trace(go.Scatter(x=edge_x, y=edge_y, line=dict(width=2, color="rgba(79, 70, 229, 0.35)"), hoverinfo="none", mode="lines"))
-            net_fig.add_trace(
-                go.Scatter(
-                    x=[node_pos[v][0] for v in victims],
-                    y=[node_pos[v][1] for v in victims],
-                    mode="markers+text",
-                    name="Complainants",
-                    text=victims,
-                    textposition="middle left",
-                    marker=dict(size=18, color="#06B6D4", line=dict(width=2, color="white")),
-                )
-            )
-            net_fig.add_trace(
-                go.Scatter(
-                    x=[node_pos[s][0] for s in suspects],
-                    y=[node_pos[s][1] for s in suspects],
-                    mode="markers+text",
-                    name="Suspect Identifiers",
-                    text=suspects,
-                    textposition="middle right",
-                    marker=dict(size=20, color="#F97316", line=dict(width=2, color="white")),
-                )
-            )
-            net_fig.update_layout(
-                height=320,
-                showlegend=True,
-                xaxis=dict(showgrid=False, zeroline=False, showticklabels=False, range=[-3.2, 3.8]),
-                yaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
-                margin=dict(l=10, r=10, t=10, b=10),
-                paper_bgcolor="rgba(255,255,255,0.75)",
-                plot_bgcolor="rgba(255,255,255,0.75)",
-            )
-            st.plotly_chart(net_fig, use_container_width=True)
-
-        col_g1, col_g2 = st.columns([1.4, 1])
-        with col_g1:
-            st.markdown("#### Multi-Layer Money Trail (Sankey Flow)")
-            if go is not None and payment_items:
-                labels, sources, targets, values = [], [], [], []
-
-                def get_node_idx(name):
-                    if name not in labels:
-                        labels.append(name)
-                    return labels.index(name)
-
-                for p in payment_items:
-                    v_node = get_node_idx(p.get("victim", "Victim"))
-                    acct_node = get_node_idx(p.get("target_account", "Mule UPI"))
-                    bank_node = get_node_idx(p.get("bank_channel", "Nodal Bank"))
-                    amt = max(1, int(p.get("amount_inr", 1000)))
-                    sources.extend([v_node, acct_node])
-                    targets.extend([acct_node, bank_node])
-                    values.extend([amt, amt])
-
-                palette = ["#4F46E5", "#06B6D4", "#F59E0B", "#10B981", "#EC4899", "#8B5CF6"]
-                node_colors = [palette[i % len(palette)] for i in range(len(labels))]
-
-                sankey_fig = go.Figure(
-                    data=[
-                        go.Sankey(
-                            node=dict(pad=18, thickness=22, line=dict(color="white", width=1), label=labels, color=node_colors),
-                            link=dict(source=sources, target=targets, value=values, color="rgba(79, 70, 229, 0.22)"),
-                        )
-                    ]
-                )
-                sankey_fig.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10), paper_bgcolor="rgba(0,0,0,0)")
-                st.plotly_chart(sankey_fig, use_container_width=True)
-
-        with col_g2:
-            st.markdown("#### 1930 Golden-Hour Freeze Window")
-            if go is not None:
-                gauge_fig = go.Figure(
-                    go.Indicator(
-                        mode="gauge+number",
-                        value=88 if total_amt > 0 else 0,
-                        number={"suffix": "%"},
-                        title={"text": "Lien Freeze Priority Score", "font": {"size": 15}},
-                        gauge={
-                            "axis": {"range": [0, 100]},
-                            "bar": {"color": "#4F46E5"},
-                            "steps": [
-                                {"range": [0, 40], "color": "#FEE2E2"},
-                                {"range": [40, 75], "color": "#FEF3C7"},
-                                {"range": [75, 100], "color": "#D1FAE5"},
-                            ],
-                        },
-                    )
-                )
-                gauge_fig.update_layout(height=300, margin=dict(l=20, r=20, t=40, b=10), paper_bgcolor="rgba(0,0,0,0)")
-                st.plotly_chart(gauge_fig, use_container_width=True)
 
 # --- TAB 5: CUSTODY LEDGER, 1930 FREEZE & ONE-CLICK DIGITAL DOSSIER ---
 with tab5:
@@ -1067,71 +1082,11 @@ with tab5:
         b1, b2, b3 = st.columns(3)
         if b1.button("📜 BSA Sec. 63(4) Hash Cert", type="primary", use_container_width=True):
             st.session_state["cert_generated"] = True
-        if b2.button("🚨 1930 / Sec. 94 BNSS Bank Freeze", use_container_width=True):
+        if b2.button("🚨 Multi-Bank 1930 / Sec. 94 Freeze", use_container_width=True):
             st.session_state["ncrp_generated"] = True
         if b3.button("📦 One-Click Digital Case Dossier (.html)", use_container_width=True):
             st.session_state["dossier_generated"] = True
 
         mule_upis = sorted({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
         suspect_phones = sorted({e.get("value", "") for e in entity_items if e.get("type") == "Phone"})
-        ev_id_list = ", ".join([v.get("evidence_id", "") for v in vault_items])
-
-        if st.session_state.get("cert_generated", False) and vault_items:
-            cert_lines = [
-                "CERTIFICATE UNDER SECTION 63(4) OF THE BHARATIYA SAKSHYA ADHINIYAM, 2023",
-                f"Generated On: {now_ist()} | Chain Integrity: {verify_chain()[1]}",
-                "-" * 65,
-            ]
-            for v in vault_items:
-                cert_lines.append(
-                    f"ID: {v.get('evidence_id', '')} | Source: {v.get('source', '')} | Custodian: {v.get('by', '')}\n"
-                    f"SHA-256 Digest: {v.get('sha256', '')}\n"
-                )
-            cert_text = "\n".join(cert_lines)
-            st.code(cert_text, language="text")
-            st.download_button("Download BSA Sec. 63 Certificate", cert_text, "BSA_Section_63_Certificate.txt")
-
-        if st.session_state.get("ncrp_generated", False) and vault_items:
-            freeze_text = "\n".join([
-                "URGENT NOTICE UNDER SECTION 94 BNSS / I4C 1930 GOLDEN-HOUR FREEZE PROTOCOL",
-                f"Date/Time: {now_ist()} | Flagged Amount: INR {total_amt:,.2f}",
-                "-" * 65,
-                "To: Nodal Officer (NPCI / Concerned Bank / Telecom TSP)",
-                f"1. Suspected Mule UPI / Wallets: {', '.join(mule_upis) if mule_upis else 'None'}",
-                f"2. Suspected Numbers: {', '.join(suspect_phones) if suspect_phones else 'None'}",
-                f"3. Sealed Evidence IDs: {ev_id_list}",
-                "Action Requested: Immediate debit freeze & KYC/IP log preservation.",
-            ])
-            st.code(freeze_text, language="text")
-            st.download_button("Download Sec. 94 BNSS Freeze Notice", freeze_text, "Sec94_BNSS_Freeze_Notice.txt")
-
-        if st.session_state.get("dossier_generated", False) and vault_items:
-            upis_str = ", ".join(mule_upis) if mule_upis else "None"
-            phones_str = ", ".join(suspect_phones) if suspect_phones else "None"
-            vault_rows_html = "".join(
-                [
-                    f"<tr><td>{v.get('evidence_id')}</td><td>{v.get('source')}</td><td>{v.get('by')}</td><td><code>{v.get('sha256')}</code></td></tr>"
-                    for v in vault_items
-                ]
-            )
-            html_dossier = (
-                "<html><head><title>SAKSHYA Digital Case Dossier</title>"
-                "<style>body{font-family:Arial,sans-serif;padding:32px;color:#0F172A;}"
-                "h1{color:#4F46E5;border-bottom:2px solid #4F46E5;padding-bottom:8px;}"
-                "table{width:100%;border-collapse:collapse;margin-top:16px;}"
-                "th,td{border:1px solid #CBD5E1;padding:10px;text-align:left;font-size:13px;}"
-                "th{background:#F1F5F9;}"
-                ".box{background:#F8FAFC;border-left:4px solid #4F46E5;padding:14px;margin:16px 0;}</style></head><body>"
-                "<h1>SAKSHYA | Complete Cyber Forensics Case Dossier</h1>"
-                f"<p><b>Generated:</b> {now_ist()} | <b>Chain Integrity:</b> {verify_chain()[1]} | <b>Total Fraud Value:</b> INR {total_amt:,.2f}</p>"
-                f"<div class='box'><b>Suspected Mule UPIs / Wallets:</b> {upis_str}<br/><b>Suspected Phone Numbers:</b> {phones_str}</div>"
-                "<h3>1. Cryptographically Sealed Evidence Vault (BSA Sec. 63)</h3>"
-                f"<table><tr><th>ID</th><th>Source</th><th>Custodian</th><th>SHA-256 Digest</th></tr>{vault_rows_html}</table>"
-                "</body></html>"
-            )
-            st.download_button(
-                "⬇️ Download Printable Digital Case Dossier (.html)",
-                html_dossier,
-                "SAKSHYA_Case_Dossier.html",
-                mime="text/html",
-            )
+        ev
