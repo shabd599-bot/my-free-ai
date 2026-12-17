@@ -566,6 +566,7 @@ def load_synthetic_demo():
     for source, custodian, text, clock_tz, event_ts in samples:
         seal_evidence(source, custodian, text, clock_tz, event_ts)
 
+    # Simulated NPCI / CFCFRMS Multi-Bank Layer Dispersion Trail (₹2,20,000 split across banks)
     st.session_state["bank_hops"] = [
         {"layer": "Layer 1 (Initial Mule)", "from_acct": "VICTIM-NEHA (SBI)", "to_acct": "Axis Mule #9182 (UTIB000124)", "bank": "Axis Bank", "ifsc": "UTIB000124", "amount_inr": 120000, "utr": "UTR43521988101", "status": "Lien Marked"},
         {"layer": "Layer 1 (Initial Mule)", "from_acct": "VICTIM-ROHAN (HDFC)", "to_acct": "Axis Mule #9182 (UTIB000124)", "bank": "Axis Bank", "ifsc": "UTIB000124", "amount_inr": 85000, "utr": "UTR43521999412", "status": "Lien Marked"},
@@ -651,7 +652,7 @@ st.markdown(
     <div class="hero-glass">
         <div class="live-badge"><span class="pulse-dot"></span> NEXT-GEN CYBER CELL SUITE • BSA SEC. 63 & 1930 MULTI-BANK TRAIL</div>
         <div class="hero-title">SAKSHYA Cyber Forensics & Intelligence Workbench</div>
-        <div class="hero-sub">Cryptographic SHA-256 sealing, multi-bank fund dispersion tracking (Layer 1 to Layer 3), voice-clone waveform forensics, and active scammer disruption.</div>
+        <div class="hero-sub">Cryptographic SHA-256 sealing, multi-bank fund dispersion tracking (Layer 1 → Layer 3), voice-clone waveform forensics, and active scammer disruption.</div>
     </div>
     """,
     unsafe_allow_html=True,
@@ -920,6 +921,7 @@ with tab4:
     st.markdown("#### 💸 Multi-Layer Bank Fund Dispersion Tracker (Layer 1 → Layer 2 → Layer 3 Exit)")
     st.caption("Tracks how stolen funds were split across downstream bank accounts (Axis, HDFC, SBI, ICICI, YES Bank), ATM withdrawals, and crypto exchanges.")
 
+    # Manual / NPCI UTR Hop Logger
     with st.expander("➕ Add / Import NPCI Bank Layer Hop (UTR / IFSC Trail)"):
         with st.form("add_hop_form", clear_on_submit=True):
             h_c1, h_c2, h_c3, h_c4 = st.columns(4)
@@ -950,6 +952,7 @@ with tab4:
 
     if bank_hops:
         hops_df = pd.DataFrame(bank_hops)
+        # Bank-by-Bank Summary Metrics
         bank_rollup = (
             hops_df.groupby("bank")
             .agg(
@@ -998,7 +1001,7 @@ with tab4:
             st.markdown("##### Bank-Wise Dispersion Breakdown")
             st.dataframe(bank_rollup, use_container_width=True, hide_index=True)
 
-            if px is not None:
+            if go is not None:
                 pie_fig = px.pie(
                     bank_rollup,
                     names="bank",
@@ -1076,15 +1079,4 @@ with tab5:
             }
             for i, r in enumerate(log_items)
         ]
-        st.dataframe(pd.DataFrame(flat_logs), use_container_width=True, hide_index=True)
-
-        st.markdown("#### Instant Cyber Cell Exports & Printable Case Dossier")
-        b1, b2, b3 = st.columns(3)
-        if b1.button("📜 BSA Sec. 63(4) Hash Cert", type="primary", use_container_width=True):
-            st.session_state["cert_generated"] = True
-        if b2.button("🚨 Multi-Bank 1930 / Sec. 94 Freeze", use_container_width=True):
-            st.session_state["ncrp_generated"] = True
-        if b3.button("📦 One-Click Digital Case Dossier (.html)", use_container_width=True):
-            st.session_state["dossier_generated"] = True
-
-        mule_upis = sorted({e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")})
+        
