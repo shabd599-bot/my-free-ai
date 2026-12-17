@@ -255,7 +255,6 @@ ISD_COUNTRY_DB = {
 }
 
 def decode_intl_phone(raw_phone: str):
-    """Returns (formatted_phone, country_label, risk_note, lat, lon, is_foreign)."""
     digits = re.sub(r"\D", "", raw_phone)
     if not digits:
         return raw_phone, "Unknown Origin", "Unverified Number", 23.5, 80.0, False
@@ -385,7 +384,6 @@ def extract_entities_from_text(ev_id: str, custodian: str, text: str):
                     "snippet": line.strip(),
                 }
             )
-        # Match both international (+855..., +971..., +92..., +1...) and Indian (+91 / 10-digit) numbers
         raw_phones = set(re.findall(r"\+(?!91\b)\d{1,3}[\-\s]?\d{6,12}|(?:\+91[\-\s]?)?[6-9]\d{9}", line))
         for p in raw_phones:
             fmt_p, country, risk_note, lat, lon, is_foreign = decode_intl_phone(p)
@@ -1038,4 +1036,20 @@ with tab4:
             h_c1, h_c2, h_c3, h_c4 = st.columns(4)
             hop_layer = h_c1.selectbox("Layer Stage", ["Layer 1 (Initial Mule)", "Layer 2 (Split Hop)", "Layer 3 (Exit / Cashout)"])
             hop_from = h_c2.text_input("From Account", placeholder="Axis Mule #9182")
-            hop
+            hop_to = h_c3.text_input("To Account / Wallet", placeholder="HDFC Shell #7731")
+            hop_ifsc = h_c4.text_input("IFSC Code", placeholder="HDFC000412")
+            h_c5, h_c6, h_c7 = st.columns(3)
+            hop_amt = h_c5.number_input("Amount (INR)", min_value=100, value=25000, step=500)
+            hop_utr = h_c6.text_input("UTR / Txn Ref", placeholder="UTR435220991")
+            hop_stat = h_c7.selectbox("Freeze Status", ["Lien Marked", "Frozen (Hold)", "Active / Tracing", "Flagged to FIU-IND"])
+            if st.form_submit_button("Add Bank Hop to Trail", type="primary"):
+                if hop_from.strip() and hop_to.strip():
+                    st.session_state.setdefault("bank_hops", []).append(
+                        {
+                            "layer": hop_layer,
+                            "from_acct": hop_from.strip(),
+                            "to_acct": hop_to.strip(),
+                            "bank": decode_ifsc_bank(hop_ifsc),
+                            "ifsc": hop_ifsc.strip().upper() or "N/A",
+                            "amount_inr": int(hop_amt),
+                            "utr
