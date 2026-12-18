@@ -969,6 +969,7 @@ auth_val = (
     if two_step_ok
     else f"Pending (Code: {TWO_STEP_PASSCODE})"
 )
+readiness_val = f"{metrics['readiness']}% Complete"
 
 st.markdown(
     f"""
@@ -1009,7 +1010,7 @@ st.markdown(
             </div>
             <div class="brief-cell">
                 <div class="brief-label">Readiness Score</div>
-                <div class="brief-val">{metrics["readiness"]}% Complete</div>
+                <div class="brief-val">{readiness_val}</div>
             </div>
             <div class="brief-cell">
                 <div class="brief-label">Case Reference</div>
