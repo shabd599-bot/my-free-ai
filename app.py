@@ -1,17 +1,18 @@
-import streamlit as st
 import hashlib
+import io
 import json
-import re
 import math
+import re
 import struct
 import wave
-import io
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
+
 import pandas as pd
+import streamlit as st
 
 try:
-    import plotly.graph_objects as go
     import plotly.express as px
+    import plotly.graph_objects as go
 except ImportError:
     go = None
     px = None
@@ -32,6 +33,7 @@ st.set_page_config(
 )
 
 IST = timezone(timedelta(hours=5, minutes=30))
+TWO_STEP_PASSCODE = "202608"
 
 DEFAULT_STATE = {
     "vault": [],
@@ -48,6 +50,8 @@ DEFAULT_STATE = {
     "tamper_demo": False,
     "soft_tint": False,
     "test_results": None,
+    "two_step_verified": False,
+    "verified_officer": "",
 }
 
 for k, v in DEFAULT_STATE.items():
@@ -55,9 +59,14 @@ for k, v in DEFAULT_STATE.items():
         st.session_state[k] = {} if isinstance(v, dict) else ([] if isinstance(v, list) else v)
 
 
+def reset_workspace(keep_tint: bool = False):
+    for k, v in DEFAULT_STATE.items():
+        st.session_state[k] = {} if isinstance(v, dict) else ([] if isinstance(v, list) else v)
+    st.session_state["soft_tint"] = keep_tint
+
+
 def apply_creative_theme(warm_tint: bool):
     if warm_tint:
-        # Warm Amber & Terracotta Ledger Palette
         canvas_bg = "#FAF6F0"
         grid_line = "rgba(180, 120, 60, 0.07)"
         sidebar_bg = "#F3ECE1"
@@ -72,7 +81,6 @@ def apply_creative_theme(warm_tint: bool):
         pill_bg = "rgba(180, 83, 9, 0.12)"
         pill_fg = "#92400E"
     else:
-        # Crisp Alabaster Drafting Paper & Deep Cobalt-Teal Palette
         canvas_bg = "#F4F6F9"
         grid_line = "rgba(30, 58, 138, 0.05)"
         sidebar_bg = "#EBF0F5"
@@ -119,17 +127,66 @@ def apply_creative_theme(warm_tint: bool):
             font-weight: 800;
         }}
 
-        /* Impressive Front-Page Command Masthead */
+        .top-right-ashoka {{
+            position: fixed;
+            top: 52px;
+            right: 22px;
+            z-index: 999;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(11, 19, 43, 0.92);
+            color: #F8FAFC;
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            border-radius: 14px;
+            padding: 7px 12px;
+            box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(8px);
+        }}
+
+        .ashoka-label-group {{
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+        }}
+
+        .ashoka-title {{
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: #FBBF24;
+            text-transform: uppercase;
+        }}
+
+        .ashoka-sub {{
+            font-size: 0.65rem;
+            color: #CBD5E1;
+            margin-top: 2px;
+        }}
+
         .masthead-card {{
             background: {accent_banner};
             color: #F8FAFC;
             border-radius: 20px;
             padding: 1.75rem 2rem;
+            padding-right: 11.5rem;
             margin-bottom: 1.25rem;
             border: 1px solid rgba(255, 255, 255, 0.10);
             box-shadow: 0 18px 40px -16px rgba(15, 23, 42, 0.45);
             position: relative;
             overflow: hidden;
+        }}
+
+        @media (max-width: 900px) {{
+            .masthead-card {{
+                padding-right: 1.5rem;
+            }}
+            .top-right-ashoka {{
+                top: auto;
+                bottom: 16px;
+                right: 16px;
+            }}
         }}
 
         .masthead-card::after {{
@@ -177,8 +234,27 @@ def apply_creative_theme(warm_tint: bool):
             box-shadow: 0 0 10px #34D399;
         }}
 
+        .brand-lockup {{
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }}
+
+        .sakshya-symbol-box {{
+            width: 54px;
+            height: 54px;
+            border-radius: 15px;
+            background: rgba(94, 234, 212, 0.12);
+            border: 1px solid rgba(94, 234, 212, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 0 24px rgba(45, 212, 191, 0.18);
+        }}
+
         .masthead-title {{
-            font-size: 2.05rem;
+            font-size: 2.0rem;
             font-weight: 800;
             letter-spacing: -0.035em;
             line-height: 1.15;
@@ -195,7 +271,7 @@ def apply_creative_theme(warm_tint: bool):
             line-height: 1.55;
             color: #CBD5E1;
             max-width: 78ch;
-            margin-top: 0.55rem;
+            margin-top: 0.65rem;
         }}
 
         .brief-strip {{
@@ -229,7 +305,6 @@ def apply_creative_theme(warm_tint: bool):
             margin-top: 2px;
         }}
 
-        /* Metric Cards */
         [data-testid="stMetric"] {{
             background: {surface_bg};
             border: 1px solid {border_col};
@@ -260,7 +335,6 @@ def apply_creative_theme(warm_tint: bool):
             color: {ink_main};
         }}
 
-        /* Segmented Navigation Tabs */
         .stTabs [data-baseweb="tab-list"] {{
             gap: 6px;
             background: {surface_alt};
@@ -286,7 +360,6 @@ def apply_creative_theme(warm_tint: bool):
             box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
         }}
 
-        /* Source Inspector & Callouts */
         .source-line-box {{
             background: {surface_bg};
             border: 1px solid {border_col};
@@ -674,13 +747,15 @@ def analyze_wav_audio(wav_bytes: bytes):
 
 
 # ---------------------------------------------------------
-# 5. SYNTHETIC DEMO CASE (INCLUDING MULTI-BANK DISPERSION HOPS)
+# 5. SYNTHETIC DEMO CASE & COMPUTED ANALYTICS
 # ---------------------------------------------------------
 def load_synthetic_demo():
     keep_tint = st.session_state.get("soft_tint", False)
-    for k, v in DEFAULT_STATE.items():
-        st.session_state[k] = {} if isinstance(v, dict) else ([] if isinstance(v, list) else v)
-    st.session_state["soft_tint"] = keep_tint
+    keep_2fa = st.session_state.get("two_step_verified", False)
+    keep_officer = st.session_state.get("verified_officer", "")
+    reset_workspace(keep_tint=keep_tint)
+    st.session_state["two_step_verified"] = keep_2fa
+    st.session_state["verified_officer"] = keep_officer
 
     samples = [
         (
@@ -725,6 +800,45 @@ def load_synthetic_demo():
     ]
 
 
+def compute_case_metrics(vault_items, entity_items, payment_items, bank_hops, chain_ok, two_step_ok):
+    extracted_inr = sum(int(p.get("amount_inr", 0)) for p in payment_items)
+    hop_inr = sum(int(h.get("amount_inr", 0)) for h in bank_hops)
+    flagged_inr = max(extracted_inr, hop_inr)
+
+    secured_inr = sum(
+        int(h.get("amount_inr", 0))
+        for h in bank_hops
+        if any(tag in str(h.get("status", "")).lower() for tag in ("lien", "frozen", "hold"))
+    )
+    unsecured_inr = max(0, hop_inr - secured_inr)
+
+    repeated_vals = {}
+    for e in entity_items:
+        if e.get("type") in ("UPI ID", "Phone", "Crypto Wallet"):
+            key = (e.get("type"), e.get("value"))
+            repeated_vals.setdefault(key, set()).add(e.get("source_id", ""))
+    cross_linked_count = sum(1 for srcs in repeated_vals.values() if len(srcs) > 1)
+
+    readiness = 0
+    if vault_items:
+        readiness += 35
+    if chain_ok:
+        readiness += 35
+    if bank_hops:
+        readiness += 15
+    if two_step_ok:
+        readiness += 15
+
+    return {
+        "flagged_inr": flagged_inr,
+        "hop_inr": hop_inr,
+        "secured_inr": secured_inr,
+        "unsecured_inr": unsecured_inr,
+        "cross_linked_count": cross_linked_count,
+        "readiness": readiness,
+    }
+
+
 def run_diagnostics():
     checks = []
     h1 = sha256_str("SAKSHYA-TEST")
@@ -740,9 +854,30 @@ def run_diagnostics():
 
 
 # ---------------------------------------------------------
-# 6. SIDEBAR & EDITORIAL FRONT PAGE
+# 6. SIDEBAR, TWO-STEP VERIFICATION & EMBLEM MASTHEAD
 # ---------------------------------------------------------
 apply_creative_theme(st.session_state.get("soft_tint", False))
+
+SAKSHYA_AI_SVG = """
+<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="18" cy="18" r="15" stroke="#5EEAD4" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <path d="M5.5 18C8.5 12.8 12.9 10.5 18 10.5C23.1 10.5 27.5 12.8 30.5 18C27.5 23.2 23.1 25.5 18 25.5C12.9 25.5 8.5 23.2 5.5 18Z" stroke="#FFFFFF" stroke-width="1.8"/>
+  <circle cx="18" cy="18" r="4.3" fill="#5EEAD4"/>
+  <circle cx="18" cy="18" r="1.6" fill="#0B132B"/>
+</svg>
+"""
+
+ASHOKA_PILLAR_SVG = """
+<svg width="26" height="36" viewBox="0 0 28 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="14" cy="7" r="4.2" stroke="#FBBF24" stroke-width="1.8"/>
+  <circle cx="8.2" cy="9.2" r="2.6" stroke="#FBBF24" stroke-width="1.5"/>
+  <circle cx="19.8" cy="9.2" r="2.6" stroke="#FBBF24" stroke-width="1.5"/>
+  <rect x="6" y="13.5" width="16" height="6.5" rx="1.8" stroke="#FDE68A" stroke-width="1.6"/>
+  <circle cx="14" cy="16.75" r="2.1" stroke="#FBBF24" stroke-width="1.3"/>
+  <path d="M9 20.5C9 25.5 7.5 29 6 31.5H22C20.5 29 19 25.5 19 20.5" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round"/>
+  <rect x="4.5" y="32" width="19" height="4.2" rx="1.2" stroke="#FBBF24" stroke-width="1.6"/>
+</svg>
+"""
 
 with st.sidebar:
     st.markdown("### 🛡️ SAKSHYA Desk")
@@ -753,11 +888,29 @@ with st.sidebar:
         st.rerun()
 
     if st.button("Reset Case Workspace", use_container_width=True):
-        keep_tint = st.session_state.get("soft_tint", False)
-        for k, v in DEFAULT_STATE.items():
-            st.session_state[k] = {} if isinstance(v, dict) else ([] if isinstance(v, list) else v)
-        st.session_state["soft_tint"] = keep_tint
+        reset_workspace(keep_tint=st.session_state.get("soft_tint", False))
         st.rerun()
+
+    st.divider()
+    st.markdown("##### Two-Step Verification")
+    if st.session_state.get("two_step_verified", False):
+        st.success(f"🔓 Verified: {st.session_state.get('verified_officer', 'OFFICER-01')}")
+        if st.button("Lock Two-Step Session", use_container_width=True):
+            st.session_state["two_step_verified"] = False
+            st.session_state["verified_officer"] = ""
+            st.rerun()
+    else:
+        st.caption(f"Step 1: Enter Officer ID • Step 2: Code `{TWO_STEP_PASSCODE}`")
+        step1_id = st.text_input("Step 1 — Officer / Desk ID", placeholder="e.g., SI-AGRA-04")
+        step2_code = st.text_input("Step 2 — 6-Digit Verification Code", type="password", placeholder="202608")
+        if st.button("Verify Two-Step Access", use_container_width=True):
+            if step1_id.strip() and step2_code.strip() == TWO_STEP_PASSCODE:
+                st.session_state["two_step_verified"] = True
+                st.session_state["verified_officer"] = step1_id.strip()
+                log_custody(step1_id.strip(), "TWO_STEP_AUTH", "SESSION", "2FA verification succeeded")
+                st.rerun()
+            else:
+                st.error("Enter a valid Officer ID and the 6-digit code (`202608`).")
 
     st.divider()
     st.markdown("##### Palette & Integrity Audit")
@@ -800,12 +953,34 @@ entity_items = st.session_state.get("entities", [])
 payment_items = st.session_state.get("payments", [])
 bank_hops = st.session_state.get("bank_hops", [])
 chain_ok, chain_msg = verify_chain()
+two_step_ok = st.session_state.get("two_step_verified", False)
+
+metrics = compute_case_metrics(
+    vault_items, entity_items, payment_items, bank_hops, chain_ok, two_step_ok
+)
+total_amt = metrics["flagged_inr"]
 
 case_state_label = "ACTIVE SYNDICATE DOCKET" if vault_items else "STANDBY // AWAITING INTAKE"
 led_dot_color = "#34D399" if chain_ok else "#F87171"
+custody_val = "Verified Chain" if chain_ok else "Tamper Alert"
+docket_val = "CYB-NCRP-2026-084" if vault_items else "UNASSIGNED"
+auth_val = (
+    f"Verified ({st.session_state.get('verified_officer', 'OFFICER')})"
+    if two_step_ok
+    else f"Pending (Code: {TWO_STEP_PASSCODE})"
+)
+readiness_val = f"{metrics['readiness']}% Complete"
 
 st.markdown(
     f"""
+    <div class="top-right-ashoka" title="Ashoka Pillar Emblem">
+        {ASHOKA_PILLAR_SVG}
+        <div class="ashoka-label-group">
+            <span class="ashoka-title">Ashoka Pillar</span>
+            <span class="ashoka-sub">National Emblem Desk</span>
+        </div>
+    </div>
+
     <div class="masthead-card">
         <div class="masthead-top">
             <div class="docket-tag">
@@ -814,7 +989,12 @@ st.markdown(
             </div>
             <div class="docket-tag">BSA SEC. 63 • BNS 2023 • 1930 TRAIL</div>
         </div>
-        <h1 class="masthead-title">SAKSHYA <span>Forensic Case Workbench</span></h1>
+        <div class="brand-lockup">
+            <div class="sakshya-symbol-box" title="SAKSHYA AI Emblem">
+                {SAKSHYA_AI_SVG}
+            </div>
+            <h1 class="masthead-title">SAKSHYA AI <span>Forensic Workbench</span></h1>
+        </div>
         <div class="masthead-sub">
             Structured digital evidence sealing with SHA-256 chain verification, multi-layer bank &amp; mule hop tracking,
             Hinglish/English scam triage, and court-ready dossier export.
@@ -822,19 +1002,19 @@ st.markdown(
         <div class="brief-strip">
             <div class="brief-cell">
                 <div class="brief-label">Custody Status</div>
-                <div class="brief-val">{"Verified Chain" if chain_ok else "Tamper Alert"}</div>
+                <div class="brief-val">{custody_val}</div>
             </div>
             <div class="brief-cell">
-                <div class="brief-label">Timezone Standard</div>
-                <div class="brief-val">IST (UTC+05:30)</div>
+                <div class="brief-label">Two-Step Check</div>
+                <div class="brief-val">{auth_val}</div>
             </div>
             <div class="brief-cell">
-                <div class="brief-label">Financial Scope</div>
-                <div class="brief-val">UPI • IMPS • Mule • USDT</div>
+                <div class="brief-label">Readiness Score</div>
+                <div class="brief-val">{readiness_val}</div>
             </div>
             <div class="brief-cell">
                 <div class="brief-label">Case Reference</div>
-                <div class="brief-val">{"CYB-NCRP-2026-084" if vault_items else "UNASSIGNED"}</div>
+                <div class="brief-val">{docket_val}</div>
             </div>
         </div>
     </div>
@@ -850,16 +1030,19 @@ for e in entity_items:
 
 total_ev = len(vault_items)
 total_ent = len(entity_items)
-total_amt = sum(p.get("amount_inr", 0) for p in payment_items)
 unique_banks = len({h.get("bank", "") for h in bank_hops if h.get("bank")}) or len(
     {e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")}
 )
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Sealed Evidence", total_ev)
-c2.metric("Extracted Entities", total_ent)
+c2.metric("Extracted Entities", total_ent, delta=f"{metrics['cross_linked_count']} cross-linked")
 c3.metric("Downstream Banks / Nodes", unique_banks)
-c4.metric("Flagged Fraud Value", f"₹{total_amt:,.0f}")
+c4.metric(
+    "Flagged Fraud Value",
+    f"₹{total_amt:,.0f}",
+    delta=f"₹{metrics['secured_inr']:,.0f} lien/hold" if metrics["hop_inr"] else None,
+)
 
 st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
@@ -937,7 +1120,7 @@ with tab1:
                     answer = (
                         "**Case & Multi-Bank Trail Brief** *(Add a Groq API key in the sidebar for LLM responses)*\n\n"
                         f"- **Sealed Records:** {len(vault_items)} items hashed with SHA-256\n"
-                        f"- **Flagged Amount:** ₹{total_amt:,.2f}\n"
+                        f"- **Flagged Amount:** ₹{total_amt:,.2f} (Lien/Hold: ₹{metrics['secured_inr']:,.2f})\n"
                         f"- **Bank / Exit Breakdown:** {bank_summary}"
                     )
 
@@ -1154,18 +1337,34 @@ with tab4:
                         geo_rows.append({"hub": hub_name, "upi": e.get("value"), "lat": lat, "lon": lon})
                 if geo_rows:
                     df_geo = pd.DataFrame(geo_rows)
-                    fig_map = px.scatter_mapbox(
-                        df_geo,
-                        lat="lat",
-                        lon="lon",
-                        hover_name="hub",
-                        hover_data=["upi"],
-                        zoom=4,
-                        height=380,
-                        title="UPI PSP Nodal Hub Geolocation",
-                    )
-                    fig_map.update_layout(mapbox_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
-                    st.plotly_chart(fig_map, use_container_width=True)
+                    if hasattr(px, "scatter_map"):
+                        fig_map = px.scatter_map(
+                            df_geo,
+                            lat="lat",
+                            lon="lon",
+                            hover_name="hub",
+                            hover_data=["upi"],
+                            zoom=4,
+                            height=380,
+                            title="UPI PSP Nodal Hub Geolocation",
+                        )
+                        fig_map.update_layout(map_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
+                        st.plotly_chart(fig_map, use_container_width=True)
+                    elif hasattr(px, "scatter_mapbox"):
+                        fig_map = px.scatter_mapbox(
+                            df_geo,
+                            lat="lat",
+                            lon="lon",
+                            hover_name="hub",
+                            hover_data=["upi"],
+                            zoom=4,
+                            height=380,
+                            title="UPI PSP Nodal Hub Geolocation",
+                        )
+                        fig_map.update_layout(mapbox_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
+                        st.plotly_chart(fig_map, use_container_width=True)
+                    else:
+                        st.dataframe(df_geo, use_container_width=True, hide_index=True)
     else:
         st.info("No bank dispersion hops recorded yet. Load the syndicate case file or add a transfer hop above.")
 
@@ -1196,7 +1395,8 @@ with tab5:
     dossier_payload = {
         "generated_at_ist": now_ist(),
         "chain_status": chain_detail,
-        "total_flagged_inr": total_amt,
+        "two_step_verified_by": st.session_state.get("verified_officer") if two_step_ok else None,
+        "computed_metrics": metrics,
         "sealed_evidence": vault_items,
         "extracted_entities": entity_items,
         "bank_hops": bank_hops,
