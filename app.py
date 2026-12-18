@@ -24,7 +24,7 @@ except ImportError:
 
 st.set_page_config(
     page_title="SAKSHYA | Cyber Forensics & Intelligence Desk",
-    page_icon="🛡️",
+    page_icon="📁",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -62,75 +62,57 @@ def reset_workspace(keep_tint: bool = False):
     st.session_state["soft_tint"] = keep_tint
 
 
-def apply_classic_forensic_theme(warm_parchment: bool = False):
-    if warm_parchment:
-        canvas_bg = "#F3EFE6"
-        grid_line = "rgba(21, 94, 99, 0.06)"
-        sidebar_bg = "#E7E1D4"
-        surface_bg = "#FCFBF8"
-        surface_alt = "#F0EBE0"
-        border_col = "#CFC7B6"
-        ink_main = "#17191E"
-        ink_muted = "#4E5563"
-        accent_primary = "#124E54"
-        accent_secondary = "#A84619"
-        accent_tertiary = "#543263"
-        accent_banner = "linear-gradient(125deg, #103338 0%, #1A4950 58%, #36253D 100%)"
-        pill_bg = "rgba(94, 58, 110, 0.11)"
-        pill_fg = "#4B2B59"
+def apply_standard_web_theme(warm_paper: bool = False):
+    if warm_paper:
+        page_bg = "#FAF8F5"
+        sidebar_bg = "#F2EFE9"
+        card_bg = "#FFFFFF"
+        subtle_bg = "#F4F1EA"
+        border_col = "#E2DDD2"
+        text_main = "#1F2937"
+        text_muted = "#6B7280"
+        primary_col = "#2B4C65"
+        primary_hover = "#1E384C"
+        highlight_bg = "#FEF3C7"
+        highlight_border = "#D97706"
     else:
-        canvas_bg = "#F7F6F2"
-        grid_line = "rgba(21, 94, 99, 0.05)"
-        sidebar_bg = "#ECE9E2"
-        surface_bg = "#FFFFFF"
-        surface_alt = "#F1EFEA"
-        border_col = "#D8D3C8"
-        ink_main = "#181A1F"
-        ink_muted = "#525866"
-        accent_primary = "#155E63"
-        accent_secondary = "#B85021"
-        accent_tertiary = "#5E3A6E"
-        accent_banner = "linear-gradient(125deg, #123C42 0%, #1C5259 58%, #3A2A42 100%)"
-        pill_bg = "rgba(21, 94, 99, 0.10)"
-        pill_fg = "#114B4F"
+        page_bg = "#F8F9FA"
+        sidebar_bg = "#F1F3F5"
+        card_bg = "#FFFFFF"
+        subtle_bg = "#F3F4F6"
+        border_col = "#E5E7EB"
+        text_main = "#111827"
+        text_muted = "#6B7280"
+        primary_col = "#1F4E78"
+        primary_hover = "#163A5A"
+        highlight_bg = "#FEF3C7"
+        highlight_border = "#D97706"
 
     st.markdown(
         f"""<style>
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-html, body, [class*="css"] {{font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; color: {ink_main};}}
-code, pre, .mono {{font-family: 'JetBrains Mono', monospace !important;}}
-.stApp {{background-color: {canvas_bg}; background-image: linear-gradient(to right, {grid_line} 1px, transparent 1px), linear-gradient(to bottom, {grid_line} 1px, transparent 1px); background-size: 32px 32px;}}
+html, body, [class*="css"] {{font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: {text_main};}}
+code, pre {{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;}}
+.stApp {{background-color: {page_bg};}}
 section[data-testid="stSidebar"] {{background-color: {sidebar_bg}; border-right: 1px solid {border_col};}}
-section[data-testid="stSidebar"] .stMarkdown h3 {{letter-spacing: -0.02em; font-weight: 800; color: {ink_main};}}
-.masthead-card {{background: {accent_banner}; color: #F8FAFC; border-radius: 20px; padding: 1.8rem 2.1rem; margin-bottom: 1.15rem; border: 1px solid rgba(232, 197, 130, 0.35); box-shadow: 0 18px 38px -18px rgba(18, 60, 66, 0.42); position: relative; overflow: hidden;}}
-.masthead-card::after {{content: "SAKSHYA // VERDIGRIS & TERRACOTTA LEDGER"; position: absolute; right: 24px; bottom: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; letter-spacing: 0.14em; color: rgba(248, 250, 252, 0.22); pointer-events: none;}}
-.masthead-top {{display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 0.9rem;}}
-.docket-tag {{display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); color: #F8FAFC; border: 1px solid rgba(232, 197, 130, 0.32);}}
-.status-led {{width: 8px; height: 8px; border-radius: 50%; background: #6EE7B7; box-shadow: 0 0 10px #6EE7B7;}}
-.brand-lockup {{display: flex; align-items: center; gap: 14px;}}
-.sakshya-symbol-box {{width: 54px; height: 54px; border-radius: 15px; background: rgba(232, 197, 130, 0.15); border: 1px solid rgba(232, 197, 130, 0.55); display: flex; align-items: center; justify-content: center; flex-shrink: 0;}}
-.masthead-title {{font-size: 2.05rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin: 0; color: #FFFFFF;}}
-.masthead-title span {{color: #E8C582;}}
-.masthead-sub {{font-size: 0.98rem; line-height: 1.55; color: #E2E8F0; max-width: 78ch; margin-top: 0.65rem;}}
-.brief-strip {{display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid rgba(255, 255, 255, 0.14);}}
-.brief-cell {{background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 12px; padding: 10px 14px;}}
-.brief-label {{font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #CBD5E1;}}
-.brief-val {{font-size: 0.92rem; font-weight: 700; color: #FFFFFF; margin-top: 2px;}}
-.ai-signal-bar {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_secondary}; border-radius: 14px; padding: 12px 16px; margin-bottom: 1.1rem; font-size: 0.89rem; color: {ink_main}; box-shadow: 0 6px 16px -12px rgba(24, 26, 31, 0.14);}}
-[data-testid="stMetric"] {{background: {surface_bg}; border: 1px solid {border_col}; border-top: 3px solid {accent_primary}; padding: 16px 20px; border-radius: 14px; box-shadow: 0 6px 18px -12px rgba(24, 26, 31, 0.12);}}
-[data-testid="stMetricLabel"] {{font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: {ink_muted}; font-weight: 700;}}
-[data-testid="stMetricValue"] {{font-family: 'JetBrains Mono', monospace; font-size: 1.65rem; font-weight: 700; color: {ink_main};}}
-.stTabs [data-baseweb="tab-list"] {{gap: 6px; background: {surface_alt}; padding: 6px; border-radius: 14px; border: 1px solid {border_col};}}
-.stTabs [data-baseweb="tab"] {{border-radius: 10px; padding: 9px 15px; font-size: 0.87rem; font-weight: 700; color: {ink_muted}; background: transparent; border: none;}}
-.stTabs [aria-selected="true"] {{background: {surface_bg} !important; color: {accent_primary} !important; border: 1px solid {accent_tertiary} !important; box-shadow: 0 3px 10px rgba(24, 26, 31, 0.06);}}
-.source-line-box {{background: {surface_bg}; border: 1px solid {border_col}; padding: 16px 18px; border-radius: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.83rem; line-height: 1.8;}}
-.highlight-line {{background: rgba(184, 80, 33, 0.14); border-left: 4px solid {accent_secondary}; padding: 4px 10px; border-radius: 6px; font-weight: 600; color: {ink_main};}}
-.bait-card {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_tertiary}; padding: 15px 18px; border-radius: 12px; margin-top: 10px; margin-bottom: 12px; font-size: 0.91rem; line-height: 1.55;}}
-.stButton > button[kind="primary"] {{background: {accent_primary}; color: #FFFFFF; border: 1px solid {accent_primary}; border-radius: 10px; font-weight: 700;}}
-.stButton > button[kind="primary"]:hover {{background: {accent_secondary}; border-color: {accent_secondary}; color: #FFFFFF;}}
-.stButton > button {{border-radius: 10px; font-weight: 600; border: 1px solid {border_col};}}
-div[data-testid="stForm"] {{background: {surface_bg}; border: 1px solid {border_col}; border-radius: 16px; padding: 1.35rem;}}
-.chip-pill {{display: inline-block; background: {pill_bg}; color: {pill_fg}; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; padding: 3px 9px; border-radius: 6px; margin-right: 6px;}}
+.page-header {{background: {card_bg}; border: 1px solid {border_col}; border-radius: 8px; padding: 18px 22px; margin-bottom: 14px;}}
+.page-title {{font-size: 1.55rem; font-weight: 700; margin: 0; color: {text_main};}}
+.page-subtitle {{font-size: 0.92rem; color: {text_muted}; margin: 4px 0 12px 0;}}
+.meta-row {{display: flex; flex-wrap: wrap; gap: 20px; padding-top: 10px; border-top: 1px solid {border_col}; font-size: 0.84rem; color: {text_muted};}}
+.meta-row strong {{color: {text_main};}}
+.notice-box {{background: {card_bg}; border: 1px solid {border_col}; border-left: 3px solid {primary_col}; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 0.88rem; color: {text_main};}}
+[data-testid="stMetric"] {{background: {card_bg}; border: 1px solid {border_col}; border-radius: 8px; padding: 14px 16px;}}
+[data-testid="stMetricLabel"] {{font-size: 0.78rem; color: {text_muted}; font-weight: 600;}}
+[data-testid="stMetricValue"] {{font-size: 1.45rem; font-weight: 700; color: {text_main};}}
+.stTabs [data-baseweb="tab-list"] {{gap: 4px; background: {subtle_bg}; padding: 4px; border-radius: 8px; border: 1px solid {border_col};}}
+.stTabs [data-baseweb="tab"] {{border-radius: 6px; padding: 7px 14px; font-size: 0.86rem; font-weight: 600; color: {text_muted}; background: transparent;}}
+.stTabs [aria-selected="true"] {{background: {card_bg} !important; color: {primary_col} !important; border: 1px solid {border_col} !important;}}
+.source-line-box {{background: {card_bg}; border: 1px solid {border_col}; padding: 12px 14px; border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.82rem; line-height: 1.7;}}
+.highlight-line {{background: {highlight_bg}; border-left: 3px solid {highlight_border}; padding: 2px 8px; border-radius: 3px; font-weight: 600; color: {text_main};}}
+.draft-box {{background: {card_bg}; border: 1px solid {border_col}; border-radius: 6px; padding: 12px 14px; margin-top: 8px; font-size: 0.9rem; line-height: 1.5;}}
+.stButton > button[kind="primary"] {{background: {primary_col}; color: #FFFFFF; border: 1px solid {primary_col}; border-radius: 6px; font-weight: 600;}}
+.stButton > button[kind="primary"]:hover {{background: {primary_hover}; border-color: {primary_hover}; color: #FFFFFF;}}
+.stButton > button {{border-radius: 6px; font-weight: 500; border: 1px solid {border_col};}}
+div[data-testid="stForm"] {{background: {card_bg}; border: 1px solid {border_col}; border-radius: 8px; padding: 16px;}}
 </style>""",
         unsafe_allow_html=True,
     )
@@ -539,46 +521,44 @@ def run_diagnostics():
     st.session_state["test_results"] = checks
 
 
-apply_classic_forensic_theme(st.session_state.get("soft_tint", False))
-
-SAKSHYA_AI_SVG = """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="18" r="14.5" stroke="#E8C582" stroke-width="1.8" stroke-dasharray="4 3"/><path d="M5.5 18C8.5 12.8 12.9 10.5 18 10.5C23.1 10.5 27.5 12.8 30.5 18C27.5 23.2 23.1 25.5 18 25.5C12.9 25.5 8.5 23.2 5.5 18Z" stroke="#FFFFFF" stroke-width="1.8"/><circle cx="18" cy="18" r="4.2" fill="#E8C582"/><circle cx="18" cy="18" r="1.5" fill="#123C42"/></svg>"""
+apply_standard_web_theme(st.session_state.get("soft_tint", False))
 
 with st.sidebar:
-    st.markdown("### 🛡️ SAKSHYA Desk")
+    st.markdown("### SAKSHYA")
     st.caption("Digital Forensics • BNS 2023 • NCRP 1930")
 
-    if st.button("✨ Load Syndicate Case File", use_container_width=True, type="primary"):
+    if st.button("Load Sample Case", use_container_width=True, type="primary"):
         load_synthetic_demo()
         st.rerun()
 
-    if st.button("Reset Case Workspace", use_container_width=True):
+    if st.button("Reset Workspace", use_container_width=True):
         reset_workspace(keep_tint=st.session_state.get("soft_tint", False))
         st.rerun()
 
     st.divider()
-    st.markdown("##### Two-Step Verification")
+    st.markdown("**Two-Step Verification**")
     if st.session_state.get("two_step_verified", False):
-        st.success(f"🔓 Verified: {st.session_state.get('verified_officer', 'OFFICER-01')}")
-        if st.button("Lock Two-Step Session", use_container_width=True):
+        st.success(f"Verified: {st.session_state.get('verified_officer', 'OFFICER-01')}")
+        if st.button("Lock Session", use_container_width=True):
             st.session_state["two_step_verified"] = False
             st.session_state["verified_officer"] = ""
             st.rerun()
     else:
-        st.caption(f"Step 1: Enter Officer ID • Step 2: Code `{TWO_STEP_PASSCODE}`")
-        step1_id = st.text_input("Step 1 — Officer / Desk ID", placeholder="e.g., SI-AGRA-04")
-        step2_code = st.text_input("Step 2 — 6-Digit Verification Code", type="password", placeholder="202608")
-        if st.button("Verify Two-Step Access", use_container_width=True):
+        st.caption(f"Step 1: Officer ID • Step 2: Code `{TWO_STEP_PASSCODE}`")
+        step1_id = st.text_input("Officer / Desk ID", placeholder="e.g., SI-AGRA-04")
+        step2_code = st.text_input("6-Digit Code", type="password", placeholder="202608")
+        if st.button("Verify Access", use_container_width=True):
             if step1_id.strip() and step2_code.strip() == TWO_STEP_PASSCODE:
                 st.session_state["two_step_verified"] = True
                 st.session_state["verified_officer"] = step1_id.strip()
                 log_custody(step1_id.strip(), "TWO_STEP_AUTH", "SESSION", "2FA verification succeeded")
                 st.rerun()
             else:
-                st.error("Enter a valid Officer ID and the 6-digit code (`202608`).")
+                st.error("Enter a valid Officer ID and code (`202608`).")
 
     st.divider()
-    st.markdown("##### Palette & Integrity Audit")
-    tint_toggle = st.toggle("Warm Linen Ledger Variant", value=st.session_state.get("soft_tint", False))
+    st.markdown("**Appearance & Integrity**")
+    tint_toggle = st.toggle("Warm Paper Background", value=st.session_state.get("soft_tint", False))
     if tint_toggle != st.session_state.get("soft_tint", False):
         st.session_state["soft_tint"] = tint_toggle
         st.rerun()
@@ -588,16 +568,16 @@ with st.sidebar:
     )
     is_valid, status_msg = verify_chain()
     if is_valid:
-        st.success(f"🟢 {status_msg}")
+        st.success(status_msg)
     else:
         st.error(status_msg)
 
-    if st.button("Run Integrity Diagnostics", use_container_width=True):
+    if st.button("Run Diagnostics", use_container_width=True):
         run_diagnostics()
 
     if st.session_state.get("test_results"):
         for label, passed in st.session_state["test_results"]:
-            st.caption(f"{'✅' if passed else '❌'} {label}")
+            st.caption(f"{'PASS' if passed else 'FAIL'}: {label}")
 
     st.divider()
     try:
@@ -624,26 +604,24 @@ metrics = compute_case_metrics(
 )
 total_amt = metrics["flagged_inr"]
 
-case_state_label = "ACTIVE SYNDICATE DOCKET" if vault_items else "STANDBY // AWAITING INTAKE"
-led_dot_color = "#6EE7B7" if chain_ok else "#FCA5A5"
-custody_val = "Verified Chain" if chain_ok else "Tamper Alert"
 docket_val = "CYB-NCRP-2026-084" if vault_items else "UNASSIGNED"
+custody_val = "Verified Chain" if chain_ok else "Tamper Alert"
 auth_val = (
     f"Verified ({st.session_state.get('verified_officer', 'OFFICER')})"
     if two_step_ok
-    else f"Pending (Code: {TWO_STEP_PASSCODE})"
+    else f"Pending ({TWO_STEP_PASSCODE})"
 )
-readiness_val = f"{metrics['readiness']}% Complete"
+readiness_val = f"{metrics['readiness']}%"
 
 st.markdown(
-    f"""<div class="masthead-card"><div class="masthead-top"><div class="docket-tag"><span class="status-led" style="background:{led_dot_color}; box-shadow: 0 0 10px {led_dot_color};"></span>{case_state_label}</div><div class="docket-tag">BSA SEC. 63 • BNS 2023 • 1930 TRAIL</div></div><div class="brand-lockup"><div class="sakshya-symbol-box" title="SAKSHYA AI Emblem">{SAKSHYA_AI_SVG}</div><h1 class="masthead-title">SAKSHYA AI <span>Forensic Workbench</span></h1></div><div class="masthead-sub">Structured digital evidence sealing with SHA-256 chain verification, multi-layer bank &amp; mule hop tracking, Hinglish/English scam triage, and court-ready dossier export.</div><div class="brief-strip"><div class="brief-cell"><div class="brief-label">Custody Status</div><div class="brief-val">{custody_val}</div></div><div class="brief-cell"><div class="brief-label">Two-Step Check</div><div class="brief-val">{auth_val}</div></div><div class="brief-cell"><div class="brief-label">Readiness Score</div><div class="brief-val">{readiness_val}</div></div><div class="brief-cell"><div class="brief-label">Case Reference</div><div class="brief-val">{docket_val}</div></div></div></div>""",
+    f"""<div class="page-header"><h1 class="page-title">SAKSHYA Forensic Workbench</h1><p class="page-subtitle">Digital evidence sealing, SHA-256 chain verification, bank and mule transfer tracking, and case dossier export.</p><div class="meta-row"><span><strong>Case Ref:</strong> {docket_val}</span><span><strong>Custody:</strong> {custody_val}</span><span><strong>2FA:</strong> {auth_val}</span><span><strong>Readiness:</strong> {readiness_val}</span></div></div>""",
     unsafe_allow_html=True,
 )
 
 if vault_items or bank_hops:
-    shared_txt = ", ".join(metrics["cross_linked_items"]) if metrics["cross_linked_items"] else "None yet"
+    shared_txt = ", ".join(metrics["cross_linked_items"]) if metrics["cross_linked_items"] else "None"
     st.markdown(
-        f"""<div class="ai-signal-bar"><span class="chip-pill">AI CORRELATION ENGINE</span> <strong>Cross-Case Pivots:</strong> {shared_txt} &nbsp;|&nbsp; <strong>Unsecured / Active Trail:</strong> ₹{metrics['unsecured_inr']:,.0f}</div>""",
+        f"""<div class="notice-box"><strong>Cross-Case Matches:</strong> {shared_txt} &nbsp;|&nbsp; <strong>Unsecured Trail:</strong> ₹{metrics['unsecured_inr']:,.0f}</div>""",
         unsafe_allow_html=True,
     )
 
@@ -662,39 +640,39 @@ unique_banks = len({h.get("bank", "") for h in bank_hops if h.get("bank")}) or l
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Sealed Evidence", total_ev)
 c2.metric("Extracted Entities", total_ent, delta=f"{metrics['cross_linked_count']} cross-linked")
-c3.metric("Downstream Banks / Nodes", unique_banks)
+c3.metric("Banks / Nodes", unique_banks)
 c4.metric(
-    "Flagged Fraud Value",
+    "Flagged Amount",
     f"₹{total_amt:,.0f}",
     delta=f"₹{metrics['secured_inr']:,.0f} lien/hold" if metrics["hop_inr"] else None,
 )
 
-st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
+st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs(
     [
-        "🧭 Case Co-Pilot & Stall Scripts",
-        "📥 Evidence Vault & Inspector",
-        "🎙️ Scam Triage & Audio Lab",
-        "💸 Multi-Bank Dispersion & Map",
-        "📦 Chain of Custody & Dossier",
+        "Case Co-Pilot & Scripts",
+        "Evidence Vault",
+        "Scam & Audio Triage",
+        "Bank Dispersion & Map",
+        "Chain of Custody",
     ]
 )
 
 with tab1:
     col_chat, col_tactical = st.columns([1.45, 1])
     with col_chat:
-        st.markdown("#### Case Co-Pilot & Fund Trail Queries")
+        st.markdown("#### Case Co-Pilot")
         if not vault_items:
-            st.info("Load **✨ Load Syndicate Case File** in the sidebar or seal new evidence in **Evidence Vault & Inspector**.")
+            st.info("Load **Load Sample Case** in the sidebar or seal new evidence in **Evidence Vault**.")
         else:
             q_cols = st.columns(3)
             quick_q = None
-            if q_cols[0].button("🏦 Money Split Summary", use_container_width=True):
+            if q_cols[0].button("Money Split Summary", use_container_width=True):
                 quick_q = "Summarize how the stolen funds were distributed across different banks (Layer 1, Layer 2, and Layer 3) and which accounts are frozen vs active."
-            if q_cols[1].button("🔗 Cross-Case Links", use_container_width=True):
+            if q_cols[1].button("Cross-Case Links", use_container_width=True):
                 quick_q = "Which UPI ID, bank handle, and phone number link multiple complaints together?"
-            if q_cols[2].button("⚖️ Defense & BSA Sec. 63", use_container_width=True):
+            if q_cols[2].button("Defense & BSA Sec. 63", use_container_width=True):
                 quick_q = "List the top 4 defense challenges against our digital evidence and provide SHA-256 / BSA Section 63 responses."
 
             for item in st.session_state.get("qa_history", []):
@@ -724,7 +702,7 @@ with tab1:
                             messages=[
                                 {
                                     "role": "system",
-                                    "content": "You are a cyber forensics analyst assistant. Cite Evidence IDs (e.g., EV-001), bank IFSC codes, and UTR numbers accurately.",
+                                    "content": "You are a forensic analyst assistant. Cite Evidence IDs (e.g., EV-001), bank IFSC codes, and UTR numbers accurately.",
                                 },
                                 {
                                     "role": "user",
@@ -742,7 +720,7 @@ with tab1:
                         else "No bank trail loaded"
                     )
                     answer = (
-                        "**Case & Multi-Bank Trail Brief** *(Add a Groq API key in the sidebar for LLM responses)*\n\n"
+                        "**Case Summary**\n\n"
                         f"- **Sealed Records:** {len(vault_items)} items hashed with SHA-256\n"
                         f"- **Flagged Amount:** ₹{total_amt:,.2f} (Lien/Hold: ₹{metrics['secured_inr']:,.2f})\n"
                         f"- **Bank / Exit Breakdown:** {bank_summary}"
@@ -754,9 +732,9 @@ with tab1:
                 st.session_state.setdefault("qa_history", []).append({"q": prompt, "a": answer})
 
     with col_tactical:
-        st.markdown("#### Counter-Scam Stall & Honeypot Drafts")
+        st.markdown("#### Response Scripts")
         scam_scenario = st.selectbox(
-            "Scam Script Type",
+            "Scenario",
             [
                 "Digital Arrest / CBI Warrant",
                 "FedEx / Customs Illegal Parcel",
@@ -764,10 +742,10 @@ with tab1:
             ],
         )
         stall_goal = st.selectbox(
-            "Response Goal",
+            "Goal",
             ["Request Alternate UPI / Bank IFSC", "Keep Line Open for Trace", "Ask for Case Reference"],
         )
-        if st.button("Draft Stall Response", use_container_width=True):
+        if st.button("Generate Script", use_container_width=True):
             if stall_goal == "Request Alternate UPI / Bank IFSC":
                 draft = (
                     "Sir, my primary UPI app is showing a daily beneficiary limit error for this amount. "
@@ -784,20 +762,20 @@ with tab1:
                     "badge ID so I can note it accurately for the compliance log."
                 )
             st.markdown(
-                f'<div class="bait-card"><span class="chip-pill">{scam_scenario}</span><br><br>{draft}</div>',
+                f'<div class="draft-box"><strong>{scam_scenario}:</strong><br>{draft}</div>',
                 unsafe_allow_html=True,
             )
 
-        st.markdown("#### IFSC Prefix Decoder")
-        ifsc_query = st.text_input("Enter IFSC Code", placeholder="e.g., UTIB000124")
+        st.markdown("#### IFSC Prefix Lookup")
+        ifsc_query = st.text_input("IFSC Code", placeholder="e.g., UTIB000124")
         if ifsc_query:
-            st.info(f"Matched Institution: **{decode_ifsc_bank(ifsc_query)}**")
+            st.info(f"Bank: **{decode_ifsc_bank(ifsc_query)}**")
 
 with tab2:
     col_in, col_view = st.columns([1.05, 1.35])
     with col_in:
-        st.markdown("#### Seal New Digital Evidence")
-        uploaded_file = st.file_uploader("Upload Chat / Log File (.txt, .csv, .json)", type=["txt", "csv", "json"])
+        st.markdown("#### Seal Evidence")
+        uploaded_file = st.file_uploader("Upload Log File (.txt, .csv, .json)", type=["txt", "csv", "json"])
         pre_text = ""
         if uploaded_file is not None:
             try:
@@ -806,21 +784,21 @@ with tab2:
                 pre_text = ""
 
         with st.form("seal_evidence_form", clear_on_submit=True):
-            source_name = st.text_input("Evidence Source / Channel", placeholder="e.g., WhatsApp Chat Export / Call Log")
-            custodian_name = st.text_input("Complainant / Investigating Officer", placeholder="e.g., VICTIM-ARJUN / SI-MEENA")
-            clock_tz = st.selectbox("Source Clock Zone", ["IST (UTC+05:30)", "UTC", "Local Device Clock"])
-            event_ts = st.text_input("Observed Event Timestamp (Optional)", placeholder="e.g., 2026-12-18 14:20:00")
+            source_name = st.text_input("Source / Channel", placeholder="e.g., WhatsApp Chat Export")
+            custodian_name = st.text_input("Custodian / Officer", placeholder="e.g., VICTIM-ARJUN / SI-MEENA")
+            clock_tz = st.selectbox("Clock Zone", ["IST (UTC+05:30)", "UTC", "Local Device Clock"])
+            event_ts = st.text_input("Event Timestamp (Optional)", placeholder="e.g., 2026-12-18 14:20:00")
             raw_evidence = st.text_area(
-                "Raw Evidence Content",
+                "Evidence Text",
                 value=pre_text,
                 height=180,
-                placeholder="Paste chat messages, SMS logs, UPI handles, or wallet addresses...",
+                placeholder="Paste messages, logs, UPI handles, or wallet addresses...",
             )
-            submitted = st.form_submit_button("🔒 Compute SHA-256 & Seal", type="primary", use_container_width=True)
+            submitted = st.form_submit_button("Compute SHA-256 & Seal", type="primary", use_container_width=True)
 
         if submitted:
             if not raw_evidence.strip():
-                st.warning("Please enter or upload evidence text before sealing.")
+                st.warning("Enter or upload evidence text before sealing.")
             else:
                 sealed = seal_evidence(
                     source=source_name.strip() or (uploaded_file.name if uploaded_file else "Manual Intake"),
@@ -829,16 +807,16 @@ with tab2:
                     clock_tz=clock_tz,
                     event_ts=event_ts.strip(),
                 )
-                st.success(f"Sealed **{sealed['evidence_id']}** (`{sealed['short_hash']}`) and extracted entities.")
+                st.success(f"Sealed {sealed['evidence_id']} ({sealed['short_hash']}).")
                 st.rerun()
 
     with col_view:
-        st.markdown("#### Sealed Evidence Vault & Line Inspector")
+        st.markdown("#### Evidence Vault & Line Inspector")
         if not vault_items:
             st.info("No evidence sealed yet.")
         else:
             ev_ids = [v["evidence_id"] for v in vault_items]
-            selected_ev_id = st.selectbox("Select Sealed Artifact", ev_ids)
+            selected_ev_id = st.selectbox("Select Artifact", ev_ids)
             selected_ev = next((v for v in vault_items if v["evidence_id"] == selected_ev_id), None)
 
             if selected_ev:
@@ -847,7 +825,7 @@ with tab2:
                     f"**Sealed:** {selected_ev['time']} • **SHA-256:** `{selected_ev['sha256']}`"
                 )
                 lines = selected_ev["text"].splitlines() or [""]
-                flagged_line = st.slider("Highlight Line Number", min_value=1, max_value=len(lines), value=1)
+                flagged_line = st.slider("Highlight Line", min_value=1, max_value=len(lines), value=1)
                 rendered_lines = []
                 for idx, ln in enumerate(lines, start=1):
                     safe_ln = ln.replace("<", "&lt;").replace(">", "&gt;")
@@ -859,11 +837,11 @@ with tab2:
 
                 note_key = f"{selected_ev_id}_L{flagged_line}"
                 existing_note = st.session_state.get("reviews", {}).get(note_key, "")
-                analyst_note = st.text_input(f"Investigator Note for Line {flagged_line}", value=existing_note)
-                if st.button("Save Line Annotation"):
+                analyst_note = st.text_input(f"Note for Line {flagged_line}", value=existing_note)
+                if st.button("Save Note"):
                     st.session_state.setdefault("reviews", {})[note_key] = analyst_note
                     log_custody("OFFICER", "ANNOTATE_LINE", selected_ev_id, f"Line {flagged_line}: {analyst_note[:40]}")
-                    st.success("Annotation saved to custody log.")
+                    st.success("Note saved.")
 
             st.markdown("##### Extracted Entities")
             if entity_items:
@@ -872,52 +850,52 @@ with tab2:
 with tab3:
     col_txt, col_aud = st.columns([1.2, 1])
     with col_txt:
-        st.markdown("#### Multilingual Scam & BNS / IT Act Triage")
+        st.markdown("#### Text Screening & Legal Mapping")
         default_triage_text = "\n\n".join(v["text"] for v in vault_items) if vault_items else (
             "Inspector Vikram Rathore: CBI Digital Arrest warrant issued. Turant Rs 50000 transfer karo kaushal.trades@okaxis par."
         )
-        triage_input = st.text_area("Text to Screen (English / Hinglish / Hindi)", value=default_triage_text, height=180)
-        if st.button("Run Scam & Legal Mapping", type="primary"):
+        triage_input = st.text_area("Text to Screen", value=default_triage_text, height=180)
+        if st.button("Run Screening", type="primary"):
             hits = analyze_scam_text(triage_input)
             if hits:
                 st.dataframe(pd.DataFrame(hits), use_container_width=True, hide_index=True)
             else:
-                st.info("No high-risk scam keywords matched in the provided text.")
+                st.info("No matching keywords found.")
 
     with col_aud:
-        st.markdown("#### Voice Call / Voicemail Waveform Lab")
-        wav_file = st.file_uploader("Upload WAV Audio Clip (.wav)", type=["wav"])
+        st.markdown("#### Audio Envelope Check")
+        wav_file = st.file_uploader("Upload WAV File (.wav)", type=["wav"])
         if wav_file is not None:
             env, dur, ai_prob = analyze_wav_audio(wav_file.getvalue())
             m1, m2 = st.columns(2)
-            m1.metric("Clip Duration", f"{dur}s")
-            m2.metric("Synthetic / Clone Indicator", f"{ai_prob}%")
+            m1.metric("Duration", f"{dur}s")
+            m2.metric("Synthetic Heuristic", f"{ai_prob}%")
             if go is not None:
                 fig = go.Figure()
-                fig.add_trace(go.Scatter(y=env, mode="lines", name="Amplitude Envelope", line=dict(color="#155E63")))
+                fig.add_trace(go.Scatter(y=env, mode="lines", name="Amplitude", line=dict(color="#1F4E78")))
                 fig.update_layout(height=240, margin=dict(l=10, r=10, t=20, b=10))
                 st.plotly_chart(fig, use_container_width=True)
             else:
                 st.line_chart(env)
         else:
-            st.info("Upload a `.wav` recording to inspect amplitude dynamics and synthetic voice heuristics.")
+            st.info("Upload a `.wav` file to view its waveform.")
 
 with tab4:
-    st.markdown("#### Multi-Bank Fund Dispersion (Layer 1 → Layer 3)")
-    with st.expander("➕ Record New Bank / Mule Transfer Hop"):
+    st.markdown("#### Multi-Bank Fund Dispersion")
+    with st.expander("Add Transfer Hop"):
         with st.form("add_hop_form", clear_on_submit=True):
             h_col1, h_col2, h_col3 = st.columns(3)
-            layer = h_col1.selectbox("Laundering Layer", ["Layer 1 (Initial Mule)", "Layer 2 (Split Hop)", "Layer 3 (Exit / Cashout)"])
-            from_acct = h_col2.text_input("Source Account / Entity", placeholder="e.g., Axis Mule #9182")
-            to_acct = h_col3.text_input("Destination Account / Wallet", placeholder="e.g., HDFC Shell #7731")
+            layer = h_col1.selectbox("Layer", ["Layer 1 (Initial Mule)", "Layer 2 (Split Hop)", "Layer 3 (Exit / Cashout)"])
+            from_acct = h_col2.text_input("Source Account", placeholder="e.g., Axis Mule #9182")
+            to_acct = h_col3.text_input("Destination Account", placeholder="e.g., HDFC Shell #7731")
 
             h_col4, h_col5, h_col6 = st.columns(3)
             ifsc_val = h_col4.text_input("IFSC Code", placeholder="e.g., HDFC000412")
             amt_val = h_col5.number_input("Amount (INR)", min_value=0, step=1000, value=25000)
-            utr_val = h_col6.text_input("UTR / Transaction Ref", placeholder="e.g., UTR43522099110")
+            utr_val = h_col6.text_input("UTR / Ref", placeholder="e.g., UTR43522099110")
 
-            status_val = st.selectbox("Action Status", ["Lien Marked", "Frozen (Hold)", "Active / Tracing", "Flagged to FIU-IND", "CCTV Requested"])
-            if st.form_submit_button("Add Dispersion Hop", type="primary"):
+            status_val = st.selectbox("Status", ["Lien Marked", "Frozen (Hold)", "Active / Tracing", "Flagged to FIU-IND", "CCTV Requested"])
+            if st.form_submit_button("Add Hop", type="primary"):
                 bank_name = decode_ifsc_bank(ifsc_val)
                 st.session_state.setdefault("bank_hops", []).append(
                     {
@@ -946,8 +924,8 @@ with tab4:
                     x="bank",
                     y="amount_inr",
                     color="layer",
-                    title="Amount Traced by Bank / Exit Channel (INR)",
-                    color_discrete_sequence=["#155E63", "#B85021", "#5E3A6E"],
+                    title="Amount Traced by Bank / Channel (INR)",
+                    color_discrete_sequence=["#1F4E78", "#4A7C9B", "#8C6D46"],
                 )
                 st.plotly_chart(fig_bar, use_container_width=True)
 
@@ -968,7 +946,7 @@ with tab4:
                             hover_data=["upi"],
                             zoom=4,
                             height=380,
-                            title="UPI PSP Nodal Hub Geolocation",
+                            title="UPI PSP Hub Locations",
                         )
                         fig_map.update_layout(map_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
                         st.plotly_chart(fig_map, use_container_width=True)
@@ -981,58 +959,58 @@ with tab4:
                             hover_data=["upi"],
                             zoom=4,
                             height=380,
-                            title="UPI PSP Nodal Hub Geolocation",
+                            title="UPI PSP Hub Locations",
                         )
                         fig_map.update_layout(mapbox_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
                         st.plotly_chart(fig_map, use_container_width=True)
                     else:
                         st.dataframe(df_geo, use_container_width=True, hide_index=True)
     else:
-        st.info("No bank dispersion hops recorded yet. Load the syndicate case file or add a transfer hop above.")
+        st.info("No bank dispersion hops recorded yet.")
 
 with tab5:
-    st.markdown("#### Cryptographic Chain of Custody & Case Export")
+    st.markdown("#### Chain of Custody & Export")
     ok_chain, chain_detail = verify_chain()
     if ok_chain:
-        st.success(f"🟢 {chain_detail}")
+        st.success(chain_detail)
     else:
-        st.error(f"🔴 {chain_detail}")
+        st.error(chain_detail)
 
     cust_col1, cust_col2 = st.columns([1.15, 1])
 
     with cust_col1:
-        st.markdown("##### Record Custody Handoff / Verification")
+        st.markdown("##### Record Custody Entry")
         with st.form("custody_handoff_form", clear_on_submit=True):
             h_actor = st.text_input(
-                "Receiving Officer / Forensic Lab ID",
+                "Officer / Lab ID",
                 value=st.session_state.get("verified_officer", ""),
                 placeholder="e.g., FSL-AGRA-02 or SI-MEENA",
             )
             h_ev_id = st.selectbox(
-                "Target Evidence / Docket ID",
+                "Evidence / Docket ID",
                 ["CASE-DOCKET"] + [v["evidence_id"] for v in vault_items],
             )
             h_action = st.selectbox(
-                "Custody Action",
+                "Action",
                 ["CUSTODY_HANDOFF", "FORENSIC_IMAGE_CHECK", "BSA_SEC63_PREP", "COURT_SUBMISSION"],
             )
-            h_remarks = st.text_input("Seal / Transfer Remarks", placeholder="e.g., Hash verified prior to FSL transfer")
-            if st.form_submit_button("Append Custody Block", type="primary", use_container_width=True):
+            h_remarks = st.text_input("Remarks", placeholder="e.g., Hash verified prior to transfer")
+            if st.form_submit_button("Add Custody Record", type="primary", use_container_width=True):
                 actor_clean = h_actor.strip() or "OFFICER-01"
                 detail_clean = h_remarks.strip() or f"{h_action} recorded"
                 log_custody(actor_clean, h_action, h_ev_id, detail_clean)
-                st.success(f"Appended `{h_action}` block for `{h_ev_id}`.")
+                st.success(f"Recorded {h_action} for {h_ev_id}.")
                 st.rerun()
 
     with cust_col2:
-        st.markdown("##### BSA Section 63 & NCRP Readiness")
+        st.markdown("##### Case Status")
         st.write(f"- **Chain Integrity:** {'Passed' if ok_chain else 'Alert'}")
-        st.write(f"- **Two-Step Officer Auth:** {'Verified (' + st.session_state.get('verified_officer', '') + ')' if two_step_ok else 'Pending'}")
-        st.write(f"- **Sealed Evidence Count:** {len(vault_items)} artifacts")
-        st.write(f"- **Secured / Lien Amount:** ₹{metrics['secured_inr']:,.0f} of ₹{metrics['hop_inr']:,.0f}")
+        st.write(f"- **Two-Step Auth:** {'Verified (' + st.session_state.get('verified_officer', '') + ')' if two_step_ok else 'Pending'}")
+        st.write(f"- **Sealed Evidence:** {len(vault_items)} items")
+        st.write(f"- **Lien / Hold Amount:** ₹{metrics['secured_inr']:,.0f} of ₹{metrics['hop_inr']:,.0f}")
 
     if st.session_state.get("log"):
-        st.markdown("##### Hash-Chained Custody Ledger")
+        st.markdown("##### Custody Log")
         flat_log = [
             {
                 "block": idx + 1,
@@ -1050,7 +1028,7 @@ with tab5:
         st.dataframe(pd.DataFrame(flat_log), use_container_width=True, hide_index=True)
 
     if st.session_state.get("timeline"):
-        st.markdown("##### Evidence Intake & Clock Audit")
+        st.markdown("##### Intake Timeline")
         st.dataframe(pd.DataFrame(st.session_state["timeline"]), use_container_width=True, hide_index=True)
 
     dossier_payload = {
@@ -1064,7 +1042,7 @@ with tab5:
         "custody_log": st.session_state.get("log", []),
     }
     st.download_button(
-        "⬇️ Download Forensic Case Dossier (JSON)",
+        "Download Case Dossier (JSON)",
         data=json.dumps(dossier_payload, indent=2, ensure_ascii=False),
         file_name=f"sakshya_dossier_{datetime.now(IST).strftime('%Y%m%d_%H%M')}.json",
         mime="application/json",
