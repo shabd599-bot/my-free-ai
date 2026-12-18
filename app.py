@@ -62,74 +62,72 @@ def reset_workspace(keep_tint: bool = False):
     st.session_state["soft_tint"] = keep_tint
 
 
-def apply_creative_theme(warm_tint: bool):
-    if warm_tint:
-        canvas_bg = "#FAF6F0"
-        grid_line = "rgba(180, 120, 60, 0.07)"
-        sidebar_bg = "#F3ECE1"
-        surface_bg = "#FFFDF9"
-        surface_alt = "#F7F1E7"
-        border_col = "#E2D6C5"
-        ink_main = "#1C1917"
-        ink_muted = "#57534E"
-        accent_primary = "#B45309"
-        accent_secondary = "#0F766E"
-        accent_banner = "linear-gradient(120deg, #1E1B18 0%, #2C2219 55%, #3B2616 100%)"
-        pill_bg = "rgba(180, 83, 9, 0.12)"
-        pill_fg = "#92400E"
+def apply_classic_forensic_theme(warm_parchment: bool = False):
+    if warm_parchment:
+        canvas_bg = "#F3EFE6"
+        grid_line = "rgba(21, 94, 99, 0.06)"
+        sidebar_bg = "#E7E1D4"
+        surface_bg = "#FCFBF8"
+        surface_alt = "#F0EBE0"
+        border_col = "#CFC7B6"
+        ink_main = "#17191E"
+        ink_muted = "#4E5563"
+        accent_primary = "#124E54"
+        accent_secondary = "#A84619"
+        accent_tertiary = "#543263"
+        accent_banner = "linear-gradient(125deg, #103338 0%, #1A4950 58%, #36253D 100%)"
+        pill_bg = "rgba(94, 58, 110, 0.11)"
+        pill_fg = "#4B2B59"
     else:
-        canvas_bg = "#F4F6F9"
-        grid_line = "rgba(30, 58, 138, 0.05)"
-        sidebar_bg = "#EBF0F5"
+        canvas_bg = "#F7F6F2"
+        grid_line = "rgba(21, 94, 99, 0.05)"
+        sidebar_bg = "#ECE9E2"
         surface_bg = "#FFFFFF"
-        surface_alt = "#F8FAFC"
-        border_col = "#DCE3EC"
-        ink_main = "#0F172A"
-        ink_muted = "#475569"
-        accent_primary = "#1D4ED8"
-        accent_secondary = "#0F766E"
-        accent_banner = "linear-gradient(120deg, #0B132B 0%, #132247 58%, #0E3A4A 100%)"
-        pill_bg = "rgba(29, 78, 216, 0.10)"
-        pill_fg = "#1E40AF"
+        surface_alt = "#F1EFEA"
+        border_col = "#D8D3C8"
+        ink_main = "#181A1F"
+        ink_muted = "#525866"
+        accent_primary = "#155E63"
+        accent_secondary = "#B85021"
+        accent_tertiary = "#5E3A6E"
+        accent_banner = "linear-gradient(125deg, #123C42 0%, #1C5259 58%, #3A2A42 100%)"
+        pill_bg = "rgba(21, 94, 99, 0.10)"
+        pill_fg = "#114B4F"
 
     st.markdown(
         f"""<style>
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 html, body, [class*="css"] {{font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; color: {ink_main};}}
 code, pre, .mono {{font-family: 'JetBrains Mono', monospace !important;}}
-.stApp {{background-color: {canvas_bg}; background-image: linear-gradient(to right, {grid_line} 1px, transparent 1px), linear-gradient(to bottom, {grid_line} 1px, transparent 1px); background-size: 28px 28px;}}
+.stApp {{background-color: {canvas_bg}; background-image: linear-gradient(to right, {grid_line} 1px, transparent 1px), linear-gradient(to bottom, {grid_line} 1px, transparent 1px); background-size: 32px 32px;}}
 section[data-testid="stSidebar"] {{background-color: {sidebar_bg}; border-right: 1px solid {border_col};}}
-section[data-testid="stSidebar"] .stMarkdown h3 {{letter-spacing: -0.02em; font-weight: 800;}}
-.top-right-ashoka {{position: fixed; top: 52px; right: 22px; z-index: 999; display: flex; align-items: center; gap: 10px; background: rgba(11, 19, 43, 0.92); color: #F8FAFC; border: 1px solid rgba(251, 191, 36, 0.45); border-radius: 14px; padding: 7px 12px; box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.45); backdrop-filter: blur(8px);}}
-.ashoka-label-group {{display: flex; flex-direction: column; line-height: 1.15;}}
-.ashoka-title {{font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; color: #FBBF24; text-transform: uppercase;}}
-.ashoka-sub {{font-size: 0.65rem; color: #CBD5E1; margin-top: 2px;}}
-.masthead-card {{background: {accent_banner}; color: #F8FAFC; border-radius: 20px; padding: 1.75rem 2rem; padding-right: 11.5rem; margin-bottom: 1.25rem; border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: 0 18px 40px -16px rgba(15, 23, 42, 0.45); position: relative; overflow: hidden;}}
-@media (max-width: 900px) {{.masthead-card {{padding-right: 1.5rem;}} .top-right-ashoka {{top: auto; bottom: 16px; right: 16px;}}}}
-.masthead-card::after {{content: "SAKSHYA // FORENSIC LEDGER"; position: absolute; right: 24px; bottom: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.14em; color: rgba(248, 250, 252, 0.22); pointer-events: none;}}
-.masthead-top {{display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 0.85rem;}}
-.docket-tag {{display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.10); color: #E2E8F0; border: 1px solid rgba(255, 255, 255, 0.14);}}
-.status-led {{width: 8px; height: 8px; border-radius: 50%; background: #34D399; box-shadow: 0 0 10px #34D399;}}
+section[data-testid="stSidebar"] .stMarkdown h3 {{letter-spacing: -0.02em; font-weight: 800; color: {ink_main};}}
+.masthead-card {{background: {accent_banner}; color: #F8FAFC; border-radius: 20px; padding: 1.8rem 2.1rem; margin-bottom: 1.15rem; border: 1px solid rgba(232, 197, 130, 0.35); box-shadow: 0 18px 38px -18px rgba(18, 60, 66, 0.42); position: relative; overflow: hidden;}}
+.masthead-card::after {{content: "SAKSHYA // VERDIGRIS & TERRACOTTA LEDGER"; position: absolute; right: 24px; bottom: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; letter-spacing: 0.14em; color: rgba(248, 250, 252, 0.22); pointer-events: none;}}
+.masthead-top {{display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 0.9rem;}}
+.docket-tag {{display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); color: #F8FAFC; border: 1px solid rgba(232, 197, 130, 0.32);}}
+.status-led {{width: 8px; height: 8px; border-radius: 50%; background: #6EE7B7; box-shadow: 0 0 10px #6EE7B7;}}
 .brand-lockup {{display: flex; align-items: center; gap: 14px;}}
-.sakshya-symbol-box {{width: 54px; height: 54px; border-radius: 15px; background: rgba(94, 234, 212, 0.12); border: 1px solid rgba(94, 234, 212, 0.45); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 0 24px rgba(45, 212, 191, 0.18);}}
-.masthead-title {{font-size: 2.0rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.15; margin: 0; color: #FFFFFF;}}
-.masthead-title span {{color: #5EEAD4;}}
-.masthead-sub {{font-size: 0.98rem; line-height: 1.55; color: #CBD5E1; max-width: 78ch; margin-top: 0.65rem;}}
-.brief-strip {{display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid rgba(255, 255, 255, 0.12);}}
-.brief-cell {{background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 10px 14px;}}
-.brief-label {{font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94A3B8;}}
-.brief-val {{font-size: 0.92rem; font-weight: 700; color: #F8FAFC; margin-top: 2px;}}
-[data-testid="stMetric"] {{background: {surface_bg}; border: 1px solid {border_col}; border-top: 3px solid {accent_primary}; padding: 16px 20px; border-radius: 14px; box-shadow: 0 6px 18px -10px rgba(15, 23, 42, 0.12);}}
+.sakshya-symbol-box {{width: 54px; height: 54px; border-radius: 15px; background: rgba(232, 197, 130, 0.15); border: 1px solid rgba(232, 197, 130, 0.55); display: flex; align-items: center; justify-content: center; flex-shrink: 0;}}
+.masthead-title {{font-size: 2.05rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin: 0; color: #FFFFFF;}}
+.masthead-title span {{color: #E8C582;}}
+.masthead-sub {{font-size: 0.98rem; line-height: 1.55; color: #E2E8F0; max-width: 78ch; margin-top: 0.65rem;}}
+.brief-strip {{display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid rgba(255, 255, 255, 0.14);}}
+.brief-cell {{background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 12px; padding: 10px 14px;}}
+.brief-label {{font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #CBD5E1;}}
+.brief-val {{font-size: 0.92rem; font-weight: 700; color: #FFFFFF; margin-top: 2px;}}
+.ai-signal-bar {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_secondary}; border-radius: 14px; padding: 12px 16px; margin-bottom: 1.1rem; font-size: 0.89rem; color: {ink_main}; box-shadow: 0 6px 16px -12px rgba(24, 26, 31, 0.14);}}
+[data-testid="stMetric"] {{background: {surface_bg}; border: 1px solid {border_col}; border-top: 3px solid {accent_primary}; padding: 16px 20px; border-radius: 14px; box-shadow: 0 6px 18px -12px rgba(24, 26, 31, 0.12);}}
 [data-testid="stMetricLabel"] {{font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: {ink_muted}; font-weight: 700;}}
 [data-testid="stMetricValue"] {{font-family: 'JetBrains Mono', monospace; font-size: 1.65rem; font-weight: 700; color: {ink_main};}}
 .stTabs [data-baseweb="tab-list"] {{gap: 6px; background: {surface_alt}; padding: 6px; border-radius: 14px; border: 1px solid {border_col};}}
 .stTabs [data-baseweb="tab"] {{border-radius: 10px; padding: 9px 15px; font-size: 0.87rem; font-weight: 700; color: {ink_muted}; background: transparent; border: none;}}
-.stTabs [aria-selected="true"] {{background: {surface_bg} !important; color: {accent_primary} !important; border: 1px solid {border_col} !important; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);}}
+.stTabs [aria-selected="true"] {{background: {surface_bg} !important; color: {accent_primary} !important; border: 1px solid {accent_tertiary} !important; box-shadow: 0 3px 10px rgba(24, 26, 31, 0.06);}}
 .source-line-box {{background: {surface_bg}; border: 1px solid {border_col}; padding: 16px 18px; border-radius: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.83rem; line-height: 1.8;}}
-.highlight-line {{background: rgba(245, 158, 11, 0.16); border-left: 4px solid #D97706; padding: 4px 10px; border-radius: 6px; font-weight: 600; color: {ink_main};}}
-.bait-card {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_secondary}; padding: 15px 18px; border-radius: 12px; margin-top: 10px; margin-bottom: 12px; font-size: 0.91rem; line-height: 1.55;}}
-.stButton > button[kind="primary"] {{background: {accent_primary}; color: #FFFFFF; border: none; border-radius: 10px; font-weight: 700;}}
-.stButton > button[kind="primary"]:hover {{background: {accent_secondary}; color: #FFFFFF;}}
+.highlight-line {{background: rgba(184, 80, 33, 0.14); border-left: 4px solid {accent_secondary}; padding: 4px 10px; border-radius: 6px; font-weight: 600; color: {ink_main};}}
+.bait-card {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_tertiary}; padding: 15px 18px; border-radius: 12px; margin-top: 10px; margin-bottom: 12px; font-size: 0.91rem; line-height: 1.55;}}
+.stButton > button[kind="primary"] {{background: {accent_primary}; color: #FFFFFF; border: 1px solid {accent_primary}; border-radius: 10px; font-weight: 700;}}
+.stButton > button[kind="primary"]:hover {{background: {accent_secondary}; border-color: {accent_secondary}; color: #FFFFFF;}}
 .stButton > button {{border-radius: 10px; font-weight: 600; border: 1px solid {border_col};}}
 div[data-testid="stForm"] {{background: {surface_bg}; border: 1px solid {border_col}; border-radius: 16px; padding: 1.35rem;}}
 .chip-pill {{display: inline-block; background: {pill_bg}; color: {pill_fg}; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; padding: 3px 9px; border-radius: 6px; margin-right: 6px;}}
@@ -448,7 +446,7 @@ def load_synthetic_demo():
         (
             "WhatsApp Chat (Complainant 1 - Agra)",
             "VICTIM-NEHA (Agra)",
-            "10:14 AM - Inspector Vikram Rathore: CBI Digital Arrest warrant issued against national ID!\n"
+            "10:14 AM - Inspector Vikram Rathore: CBI Digital Arrest warrant issued.\n"
             "10:16 AM - Inspector Vikram Rathore: Stay on Skype video call, do not tell anyone or family will be arrested.\n"
             "10:19 AM - Inspector Vikram Rathore: Turant Rs 120000 transfer karo UPI kaushal.trades@okaxis par from +919876543210.",
             "IST (UTC+05:30)",
@@ -504,7 +502,7 @@ def compute_case_metrics(vault_items, entity_items, payment_items, bank_hops, ch
         if e.get("type") in ("UPI ID", "Phone", "Crypto Wallet"):
             key = (e.get("type"), e.get("value"))
             repeated_vals.setdefault(key, set()).add(e.get("source_id", ""))
-    cross_linked_count = sum(1 for srcs in repeated_vals.values() if len(srcs) > 1)
+    cross_linked_items = [val for (_, val), srcs in repeated_vals.items() if len(srcs) > 1]
 
     readiness = 0
     if vault_items:
@@ -521,7 +519,8 @@ def compute_case_metrics(vault_items, entity_items, payment_items, bank_hops, ch
         "hop_inr": hop_inr,
         "secured_inr": secured_inr,
         "unsecured_inr": unsecured_inr,
-        "cross_linked_count": cross_linked_count,
+        "cross_linked_count": len(cross_linked_items),
+        "cross_linked_items": cross_linked_items,
         "readiness": readiness,
     }
 
@@ -540,11 +539,9 @@ def run_diagnostics():
     st.session_state["test_results"] = checks
 
 
-apply_creative_theme(st.session_state.get("soft_tint", False))
+apply_classic_forensic_theme(st.session_state.get("soft_tint", False))
 
-SAKSHYA_AI_SVG = """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="18" r="15" stroke="#5EEAD4" stroke-width="1.8" stroke-dasharray="4 3"/><path d="M5.5 18C8.5 12.8 12.9 10.5 18 10.5C23.1 10.5 27.5 12.8 30.5 18C27.5 23.2 23.1 25.5 18 25.5C12.9 25.5 8.5 23.2 5.5 18Z" stroke="#FFFFFF" stroke-width="1.8"/><circle cx="18" cy="18" r="4.3" fill="#5EEAD4"/><circle cx="18" cy="18" r="1.6" fill="#0B132B"/></svg>"""
-
-ASHOKA_PILLAR_SVG = """<svg width="28" height="38" viewBox="0 0 32 44" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="7.5" r="4.5" stroke="#FBBF24" stroke-width="1.8"/><circle cx="9.2" cy="10.2" r="2.8" stroke="#FBBF24" stroke-width="1.5"/><circle cx="22.8" cy="10.2" r="2.8" stroke="#FBBF24" stroke-width="1.5"/><rect x="7" y="15" width="18" height="7" rx="2" stroke="#FDE68A" stroke-width="1.6"/><circle cx="16" cy="18.5" r="2.3" stroke="#FBBF24" stroke-width="1.3"/><path d="M10.5 22.5C10.5 28 8.8 31.8 7 34.5H25C23.2 31.8 21.5 28 21.5 22.5" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round"/><rect x="5" y="35" width="22" height="4.5" rx="1.2" stroke="#FBBF24" stroke-width="1.6"/><line x1="8" y1="41.8" x2="24" y2="41.8" stroke="#FBBF24" stroke-width="1.6" stroke-linecap="round"/></svg>"""
+SAKSHYA_AI_SVG = """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="18" r="14.5" stroke="#E8C582" stroke-width="1.8" stroke-dasharray="4 3"/><path d="M5.5 18C8.5 12.8 12.9 10.5 18 10.5C23.1 10.5 27.5 12.8 30.5 18C27.5 23.2 23.1 25.5 18 25.5C12.9 25.5 8.5 23.2 5.5 18Z" stroke="#FFFFFF" stroke-width="1.8"/><circle cx="18" cy="18" r="4.2" fill="#E8C582"/><circle cx="18" cy="18" r="1.5" fill="#123C42"/></svg>"""
 
 with st.sidebar:
     st.markdown("### 🛡️ SAKSHYA Desk")
@@ -581,7 +578,7 @@ with st.sidebar:
 
     st.divider()
     st.markdown("##### Palette & Integrity Audit")
-    tint_toggle = st.toggle("Warm Amber Ledger Theme", value=st.session_state.get("soft_tint", False))
+    tint_toggle = st.toggle("Warm Linen Ledger Variant", value=st.session_state.get("soft_tint", False))
     if tint_toggle != st.session_state.get("soft_tint", False):
         st.session_state["soft_tint"] = tint_toggle
         st.rerun()
@@ -628,7 +625,7 @@ metrics = compute_case_metrics(
 total_amt = metrics["flagged_inr"]
 
 case_state_label = "ACTIVE SYNDICATE DOCKET" if vault_items else "STANDBY // AWAITING INTAKE"
-led_dot_color = "#34D399" if chain_ok else "#F87171"
+led_dot_color = "#6EE7B7" if chain_ok else "#FCA5A5"
 custody_val = "Verified Chain" if chain_ok else "Tamper Alert"
 docket_val = "CYB-NCRP-2026-084" if vault_items else "UNASSIGNED"
 auth_val = (
@@ -639,9 +636,16 @@ auth_val = (
 readiness_val = f"{metrics['readiness']}% Complete"
 
 st.markdown(
-    f"""<div class="top-right-ashoka" title="Lion Capital of Ashoka — Satyameva Jayate">{ASHOKA_PILLAR_SVG}<div class="ashoka-label-group"><span class="ashoka-title">Ashoka Emblem</span><span class="ashoka-sub">Satyameva Jayate</span></div></div><div class="masthead-card"><div class="masthead-top"><div class="docket-tag"><span class="status-led" style="background:{led_dot_color}; box-shadow: 0 0 10px {led_dot_color};"></span>{case_state_label}</div><div class="docket-tag">BSA SEC. 63 • BNS 2023 • 1930 TRAIL</div></div><div class="brand-lockup"><div class="sakshya-symbol-box" title="SAKSHYA AI Emblem">{SAKSHYA_AI_SVG}</div><h1 class="masthead-title">SAKSHYA AI <span>Forensic Workbench</span></h1></div><div class="masthead-sub">Structured digital evidence sealing with SHA-256 chain verification, multi-layer bank &amp; mule hop tracking, Hinglish/English scam triage, and court-ready dossier export.</div><div class="brief-strip"><div class="brief-cell"><div class="brief-label">Custody Status</div><div class="brief-val">{custody_val}</div></div><div class="brief-cell"><div class="brief-label">Two-Step Check</div><div class="brief-val">{auth_val}</div></div><div class="brief-cell"><div class="brief-label">Readiness Score</div><div class="brief-val">{readiness_val}</div></div><div class="brief-cell"><div class="brief-label">Case Reference</div><div class="brief-val">{docket_val}</div></div></div></div>""",
+    f"""<div class="masthead-card"><div class="masthead-top"><div class="docket-tag"><span class="status-led" style="background:{led_dot_color}; box-shadow: 0 0 10px {led_dot_color};"></span>{case_state_label}</div><div class="docket-tag">BSA SEC. 63 • BNS 2023 • 1930 TRAIL</div></div><div class="brand-lockup"><div class="sakshya-symbol-box" title="SAKSHYA AI Emblem">{SAKSHYA_AI_SVG}</div><h1 class="masthead-title">SAKSHYA AI <span>Forensic Workbench</span></h1></div><div class="masthead-sub">Structured digital evidence sealing with SHA-256 chain verification, multi-layer bank &amp; mule hop tracking, Hinglish/English scam triage, and court-ready dossier export.</div><div class="brief-strip"><div class="brief-cell"><div class="brief-label">Custody Status</div><div class="brief-val">{custody_val}</div></div><div class="brief-cell"><div class="brief-label">Two-Step Check</div><div class="brief-val">{auth_val}</div></div><div class="brief-cell"><div class="brief-label">Readiness Score</div><div class="brief-val">{readiness_val}</div></div><div class="brief-cell"><div class="brief-label">Case Reference</div><div class="brief-val">{docket_val}</div></div></div></div>""",
     unsafe_allow_html=True,
 )
+
+if vault_items or bank_hops:
+    shared_txt = ", ".join(metrics["cross_linked_items"]) if metrics["cross_linked_items"] else "None yet"
+    st.markdown(
+        f"""<div class="ai-signal-bar"><span class="chip-pill">AI CORRELATION ENGINE</span> <strong>Cross-Case Pivots:</strong> {shared_txt} &nbsp;|&nbsp; <strong>Unsecured / Active Trail:</strong> ₹{metrics['unsecured_inr']:,.0f}</div>""",
+        unsafe_allow_html=True,
+    )
 
 for e in entity_items:
     if "provider_intel" not in e:
@@ -890,7 +894,7 @@ with tab3:
             m2.metric("Synthetic / Clone Indicator", f"{ai_prob}%")
             if go is not None:
                 fig = go.Figure()
-                fig.add_trace(go.Scatter(y=env, mode="lines", name="Amplitude Envelope"))
+                fig.add_trace(go.Scatter(y=env, mode="lines", name="Amplitude Envelope", line=dict(color="#155E63")))
                 fig.update_layout(height=240, margin=dict(l=10, r=10, t=20, b=10))
                 st.plotly_chart(fig, use_container_width=True)
             else:
@@ -943,6 +947,7 @@ with tab4:
                     y="amount_inr",
                     color="layer",
                     title="Amount Traced by Bank / Exit Channel (INR)",
+                    color_discrete_sequence=["#155E63", "#B85021", "#5E3A6E"],
                 )
                 st.plotly_chart(fig_bar, use_container_width=True)
 
@@ -1050,7 +1055,6 @@ with tab5:
 
     dossier_payload = {
         "generated_at_ist": now_ist(),
-        "emblem_reference": "State Emblem of India (Lion Capital of Ashoka - Satyameva Jayate)",
         "chain_status": chain_detail,
         "two_step_verified_by": st.session_state.get("verified_officer") if two_step_ok else None,
         "computed_metrics": metrics,
