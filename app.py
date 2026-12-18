@@ -64,24 +64,51 @@ def reset_workspace(keep_tint: bool = False):
     st.session_state["soft_tint"] = keep_tint
 
 
-def get_background_data_uri(image_path: str = "wp1986780.jpg") -> str:
+def get_background_data_uri(image_path: str = "wp1986780.jpg") -> tuple[str, str]:
     p = Path(image_path)
+    if not p.is_absolute():
+        if not p.exists():
+            script_relative = Path(__file__).resolve().parent / image_path
+            if script_relative.exists():
+                p = script_relative
+
     if not p.exists() or not p.is_file():
-        return ""
+        return "", f"Background image not found at: {Path(image_path).resolve()}"
+
+    mime = "image/png" if p.suffix.lower() == ".png" else "image/jpeg"
     encoded = base64.b64encode(p.read_bytes()).decode("ascii")
-    return f"data:image/jpeg;base64,{encoded}"
+    return f"data:{mime};base64,{encoded}", f"Loaded background from: {p.resolve()}"
 
 
-def apply_standard_web_theme(warm_paper: bool = False, bg_image_path: str = "wp1986780.jpg"):
-    bg_uri = get_background_data_uri(bg_image_path)
+def apply_standard_web_theme(warm_paper: bool = False, bg_image_path: str = "wp1986780.jpg") -> str:
+    bg_uri, status_msg = get_background_data_uri(bg_image_path)
+
     if bg_uri:
-        app_bg_rule = (
-            f"background-color: #090D16; "
-            f"background-image: linear-gradient(rgba(9, 13, 22, 0.58), rgba(9, 13, 22, 0.72)), url('{bg_uri}'); "
-            f"background-size: cover; background-position: center; background-attachment: fixed;"
-        )
+        bg_css = f"""
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stMain"] {{
+            background-color: #090D16 !important;
+            background-image: linear-gradient(rgba(9, 13, 22, 0.55), rgba(9, 13, 22, 0.70)), url("{bg_uri}") !important;
+            background-size: cover !important;
+            background-position: center center !important;
+            background-repeat: no-repeat !important;
+            background-attachment: fixed !important;
+        }}
+        [data-testid="stHeader"] {{
+            background: rgba(9, 13, 22, 0.45) !important;
+        }}
+        """
     else:
-        app_bg_rule = "background-color: #FAF8F5;" if warm_paper else "background-color: #F8F9FA;"
+        fallback_bg = "#FAF8F5" if warm_paper else "#F8F9FA"
+        bg_css = f"""
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stMain"] {{
+            background-color: {fallback_bg} !important;
+            background-image: none !important;
+        }}
+        """
 
     if warm_paper:
         sidebar_bg = "rgba(242, 239, 233, 0.94)"
@@ -108,10 +135,10 @@ def apply_standard_web_theme(warm_paper: bool = False, bg_image_path: str = "wp1
 
     st.markdown(
         f"""<style>
+{bg_css}
 html, body, [class*="css"] {{font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: {text_main};}}
 code, pre {{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;}}
-.stApp {{{app_bg_rule}}}
-section[data-testid="stSidebar"] {{background-color: {sidebar_bg}; border-right: 1px solid {border_col};}}
+section[data-testid="stSidebar"] {{background-color: {sidebar_bg} !important; border-right: 1px solid {border_col};}}
 .page-header {{background: {card_bg}; border: 1px solid {border_col}; border-radius: 8px; padding: 18px 22px; margin-bottom: 14px;}}
 .page-title {{font-size: 1.55rem; font-weight: 700; margin: 0; color: {text_main};}}
 .page-subtitle {{font-size: 0.92rem; color: {text_muted}; margin: 4px 0 12px 0;}}
@@ -134,6 +161,7 @@ div[data-testid="stForm"] {{background: {card_bg}; border: 1px solid {border_col
 </style>""",
         unsafe_allow_html=True,
     )
+    return status_msg
 
 
 UPI_PSP_BANKS = {
@@ -539,7 +567,7 @@ def run_diagnostics():
     st.session_state["test_results"] = checks
 
 
-apply_standard_web_theme(
+bg_status_msg = apply_standard_web_theme(
     warm_paper=st.session_state.get("soft_tint", False),
     bg_image_path="wp1986780.jpg",
 )
@@ -547,6 +575,7 @@ apply_standard_web_theme(
 with st.sidebar:
     st.markdown("### SAKSHYA")
     st.caption("Digital Forensics • BNS 2023 • NCRP 1930")
+    st.caption(bg_status_msg)
 
     if st.button("Load Sample Case", use_container_width=True, type="primary"):
         load_synthetic_demo()
