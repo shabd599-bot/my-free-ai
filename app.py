@@ -33,41 +33,41 @@ try:
 except ImportError:
     HAS_REPORTLAB = False
 
-# -------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
 # 1. CUSTOM EMBLEMS (ASHOKA PILLAR & SAKSHYA CREST) + PAGE CONFIG
-# -------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
 SAKSHYA_LOGO_SVG = """
 <svg width="46" height="46" viewBox="0 0 64 64" fill="none" xmlns="http://w3.org" aria-label="SAKSHYA Cyber Forensics Emblem">
-  <path d="M32 3L56 14V31C56 46.5 45.8 58.2 32 62C18.2 58.2 8 46.5 8 31V14L32 3Z" fill="#0B2545" stroke="#D97706" stroke-width="2.5"/>
-  <path d="M32 8L51 16.8V30.8C51 43.4 42.8 53 32 56.3C21.2 53 13 43.4 13 30.8V16.8L32 8Z" fill="#13315C"/>
-  <path d="M21 22H26L29 25M43 22H38L35 25M21 40H26L29 37M43 40H38L35 37" stroke="#60A5FA" stroke-width="1.6" stroke-linecap="round"/>
-  <circle cx="20" cy="22" r="2" fill="#F59E0B"/>
-  <circle cx="44" cy="22" r="2" fill="#F59E0B"/>
-  <circle cx="20" cy="40" r="2" fill="#F59E0B"/>
-  <circle cx="44" cy="40" r="2" fill="#F59E0B"/>
-  <circle cx="32" cy="31" r="9.5" fill="#0B2545" stroke="#FFFFFF" stroke-width="2"/>
-  <circle cx="32" cy="31" r="5" stroke="#F59E0B" stroke-width="1.4" stroke-dasharray="2 2"/>
-  <circle cx="32" cy="31" r="2" fill="#FFFFFF"/>
-  <path d="M39 38L45 44" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
+<path d="M32 3L56 14V31C56 46.5 45.8 58.2 32 62C18.2 58.2 8 46.5 8 31V14L32 3Z" fill="#0B2545" stroke="#D97706" stroke-width="2.5"/>
+<path d="M32 8L51 16.8V30.8C51 43.4 42.8 53 32 56.3C21.2 53 13 43.4 13 30.8V16.8L32 8Z" fill="#13315C"/>
+<path d="M21 22H26L29 25M43 22H38L35 25M21 40H26L29 37M43 40H38L35 37" stroke="#60A5FA" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="20" cy="22" r="2" fill="#F59E0B"/>
+<circle cx="44" cy="22" r="2" fill="#F59E0B"/>
+<circle cx="20" cy="40" r="2" fill="#F59E0B"/>
+<circle cx="44" cy="40" r="2" fill="#F59E0B"/>
+<circle cx="32" cy="31" r="9.5" fill="#0B2545" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="32" cy="31" r="5" stroke="#F59E0B" stroke-width="1.4" stroke-dasharray="2 2"/>
+<circle cx="32" cy="31" r="2" fill="#FFFFFF"/>
+<path d="M39 38L45 44" stroke="#F59E0B" stroke-width="3" stroke-linecap="round"/>
 </svg>
 """
 
 ASHOKA_EMBLEM_SVG = """
 <svg width="44" height="54" viewBox="0 0 64 80" fill="none" xmlns="http://w3.org" aria-label="State Emblem">
-  <g fill="#0B2545">
-    <path d="M32 4C27.5 4 24 7.5 24 12V19H40V12C40 7.5 36.5 4 32 4Z"/>
-    <path d="M16 11C12.5 11 10 14 10 17.5V26H21V15C21 12.8 18.8 11 16 11Z"/>
-    <path d="M48 11C45.2 11 43 12.8 43 15V26H54V17.5C54 14 51.5 11 48 11Z"/>
-    <rect x="21" y="21" width="22" height="15" rx="2"/>
-    <path d="M11 28H19V38H13C11.9 38 11 37.1 11 36V28Z"/>
-    <path d="M45 28H53V36C53 37.1 52.1 38 51 38H45V28Z"/>
-    <rect x="12" y="40" width="40" height="4" rx="1"/>
-    <rect x="10" y="46" width="44" height="10" rx="1.5" fill="#1E3A8A"/>
-    <circle cx="32" cy="51" r="4" stroke="#FFFFFF" stroke-width="1.3" fill="none"/>
-    <circle cx="32" cy="51" r="1" fill="#FFFFFF"/>
-    <path d="M14 58H50L46 65H18L14 58Z"/>
-    <rect x="16" y="67" width="32" height="3" rx="1" fill="#D97706"/>
-  </g>
+<g fill="#0B2545">
+<path d="M32 4C27.5 4 24 7.5 24 12V19H40V12C40 7.5 36.5 4 32 4Z"/>
+<path d="M16 11C12.5 11 10 14 10 17.5V26H21V15C21 12.8 18.8 11 16 11Z"/>
+<path d="M48 11C45.2 11 43 12.8 43 15V26H54V17.5C54 14 51.5 11 48 11Z"/>
+<rect x="21" y="21" width="22" height="15" rx="2"/>
+<path d="M11 28H19V38H13C11.9 38 11 37.1 11 36V28Z"/>
+<path d="M45 28H53V36C53 37.1 52.1 38 51 38H45V28Z"/>
+<rect x="12" y="40" width="40" height="4" rx="1"/>
+<rect x="10" y="46" width="44" height="10" rx="1.5" fill="#1E3A8A"/>
+<circle cx="32" cy="51" r="4" stroke="#FFFFFF" stroke-width="1.3" fill="none"/>
+<circle cx="32" cy="51" r="1" fill="#FFFFFF"/>
+<path d="M14 58H50L46 65H18L14 58Z"/>
+<rect x="16" y="67" width="32" height="3" rx="1" fill="#D97706"/>
+</g>
 </svg>
 """
 
@@ -285,11 +285,12 @@ def apply_gov_theme(high_contrast: bool):
     )
 
 
-# -------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
 # 2. INDIAN BANKING, IFSC DECODER & GEO-INTELLIGENCE
-# -------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
 UPI_PSP_BANKS = {
     "okaxis": ("Axis Bank (GPay)", "Mumbai Nodal Hub", 19.0760, 72.8777),
     "okicici": ("ICICI Bank (GPay)", "Mumbai Nodal Hub", 19.0760, 72.8777),
     "oksbi": ("State Bank of India", "Mumbai Nodal Hub", 19.0760, 72.8777),
     "okhdfcbank": ("HDFC Bank (GPay)", "Mumbai Nodal Hub", 19.0760, 72.8777),
+    "ybl": ("YES Bank (PhonePe)", "Bengaluru PSP Hub", 12.9716, 77.5946),
