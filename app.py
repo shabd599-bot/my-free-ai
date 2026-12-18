@@ -448,7 +448,7 @@ def load_synthetic_demo():
         (
             "WhatsApp Chat (Complainant 1 - Agra)",
             "VICTIM-NEHA (Agra)",
-            "10:14 AM - Inspector Vikram Rathore: CBI Digital Arrest warrant issued against your Aadhaar!\n"
+            "10:14 AM - Inspector Vikram Rathore: CBI Digital Arrest warrant issued.\n"
             "10:16 AM - Inspector Vikram Rathore: Stay on Skype video call, do not tell anyone or family will be arrested.\n"
             "10:19 AM - Inspector Vikram Rathore: Turant Rs 120000 transfer karo UPI kaushal.trades@okaxis par from +919876543210.",
             "IST (UTC+05:30)",
@@ -544,7 +544,7 @@ apply_creative_theme(st.session_state.get("soft_tint", False))
 
 SAKSHYA_AI_SVG = """<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="18" r="15" stroke="#5EEAD4" stroke-width="1.8" stroke-dasharray="4 3"/><path d="M5.5 18C8.5 12.8 12.9 10.5 18 10.5C23.1 10.5 27.5 12.8 30.5 18C27.5 23.2 23.1 25.5 18 25.5C12.9 25.5 8.5 23.2 5.5 18Z" stroke="#FFFFFF" stroke-width="1.8"/><circle cx="18" cy="18" r="4.3" fill="#5EEAD4"/><circle cx="18" cy="18" r="1.6" fill="#0B132B"/></svg>"""
 
-ASHOKA_PILLAR_SVG = """<svg width="26" height="36" viewBox="0 0 28 40" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="14" cy="7" r="4.2" stroke="#FBBF24" stroke-width="1.8"/><circle cx="8.2" cy="9.2" r="2.6" stroke="#FBBF24" stroke-width="1.5"/><circle cx="19.8" cy="9.2" r="2.6" stroke="#FBBF24" stroke-width="1.5"/><rect x="6" y="13.5" width="16" height="6.5" rx="1.8" stroke="#FDE68A" stroke-width="1.6"/><circle cx="14" cy="16.75" r="2.1" stroke="#FBBF24" stroke-width="1.3"/><path d="M9 20.5C9 25.5 7.5 29 6 31.5H22C20.5 29 19 25.5 19 20.5" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round"/><rect x="4.5" y="32" width="19" height="4.2" rx="1.2" stroke="#FBBF24" stroke-width="1.6"/></svg>"""
+ASHOKA_PILLAR_SVG = """<svg width="28" height="38" viewBox="0 0 32 44" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="16" cy="7.5" r="4.5" stroke="#FBBF24" stroke-width="1.8"/><circle cx="9.2" cy="10.2" r="2.8" stroke="#FBBF24" stroke-width="1.5"/><circle cx="22.8" cy="10.2" r="2.8" stroke="#FBBF24" stroke-width="1.5"/><rect x="7" y="15" width="18" height="7" rx="2" stroke="#FDE68A" stroke-width="1.6"/><circle cx="16" cy="18.5" r="2.3" stroke="#FBBF24" stroke-width="1.3"/><path d="M10.5 22.5C10.5 28 8.8 31.8 7 34.5H25C23.2 31.8 21.5 28 21.5 22.5" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round"/><rect x="5" y="35" width="22" height="4.5" rx="1.2" stroke="#FBBF24" stroke-width="1.6"/><line x1="8" y1="41.8" x2="24" y2="41.8" stroke="#FBBF24" stroke-width="1.6" stroke-linecap="round"/></svg>"""
 
 with st.sidebar:
     st.markdown("### 🛡️ SAKSHYA Desk")
@@ -639,7 +639,7 @@ auth_val = (
 readiness_val = f"{metrics['readiness']}% Complete"
 
 st.markdown(
-    f"""<div class="top-right-ashoka" title="Ashoka Pillar Emblem">{ASHOKA_PILLAR_SVG}<div class="ashoka-label-group"><span class="ashoka-title">Ashoka Pillar</span><span class="ashoka-sub">National Emblem Desk</span></div></div><div class="masthead-card"><div class="masthead-top"><div class="docket-tag"><span class="status-led" style="background:{led_dot_color}; box-shadow: 0 0 10px {led_dot_color};"></span>{case_state_label}</div><div class="docket-tag">BSA SEC. 63 • BNS 2023 • 1930 TRAIL</div></div><div class="brand-lockup"><div class="sakshya-symbol-box" title="SAKSHYA AI Emblem">{SAKSHYA_AI_SVG}</div><h1 class="masthead-title">SAKSHYA AI <span>Forensic Workbench</span></h1></div><div class="masthead-sub">Structured digital evidence sealing with SHA-256 chain verification, multi-layer bank &amp; mule hop tracking, Hinglish/English scam triage, and court-ready dossier export.</div><div class="brief-strip"><div class="brief-cell"><div class="brief-label">Custody Status</div><div class="brief-val">{custody_val}</div></div><div class="brief-cell"><div class="brief-label">Two-Step Check</div><div class="brief-val">{auth_val}</div></div><div class="brief-cell"><div class="brief-label">Readiness Score</div><div class="brief-val">{readiness_val}</div></div><div class="brief-cell"><div class="brief-label">Case Reference</div><div class="brief-val">{docket_val}</div></div></div></div>""",
+    f"""<div class="top-right-ashoka" title="Lion Capital of Ashoka — Satyameva Jayate">{ASHOKA_PILLAR_SVG}<div class="ashoka-label-group"><span class="ashoka-title">Ashoka Emblem</span><span class="ashoka-sub">Satyameva Jayate</span></div></div><div class="masthead-card"><div class="masthead-top"><div class="docket-tag"><span class="status-led" style="background:{led_dot_color}; box-shadow: 0 0 10px {led_dot_color};"></span>{case_state_label}</div><div class="docket-tag">BSA SEC. 63 • BNS 2023 • 1930 TRAIL</div></div><div class="brand-lockup"><div class="sakshya-symbol-box" title="SAKSHYA AI Emblem">{SAKSHYA_AI_SVG}</div><h1 class="masthead-title">SAKSHYA AI <span>Forensic Workbench</span></h1></div><div class="masthead-sub">Structured digital evidence sealing with SHA-256 chain verification, multi-layer bank &amp; mule hop tracking, Hinglish/English scam triage, and court-ready dossier export.</div><div class="brief-strip"><div class="brief-cell"><div class="brief-label">Custody Status</div><div class="brief-val">{custody_val}</div></div><div class="brief-cell"><div class="brief-label">Two-Step Check</div><div class="brief-val">{auth_val}</div></div><div class="brief-cell"><div class="brief-label">Readiness Score</div><div class="brief-val">{readiness_val}</div></div><div class="brief-cell"><div class="brief-label">Case Reference</div><div class="brief-val">{docket_val}</div></div></div></div>""",
     unsafe_allow_html=True,
 )
 
@@ -927,4 +927,142 @@ with tab4:
                         "status": status_val,
                     }
                 )
-                log_custody
+                log_custody("OFFICER", "ADD_BANK_HOP", utr_val.strip() or "HOP", f"{bank_name} ₹{int(amt_val):,}")
+                st.rerun()
+
+    if bank_hops:
+        df_hops = pd.DataFrame(bank_hops)
+        st.dataframe(df_hops, use_container_width=True, hide_index=True)
+
+        if px is not None:
+            g_col1, g_col2 = st.columns(2)
+            with g_col1:
+                fig_bar = px.bar(
+                    df_hops,
+                    x="bank",
+                    y="amount_inr",
+                    color="layer",
+                    title="Amount Traced by Bank / Exit Channel (INR)",
+                )
+                st.plotly_chart(fig_bar, use_container_width=True)
+
+            with g_col2:
+                geo_rows = []
+                for e in entity_items:
+                    if e.get("type") == "UPI ID":
+                        hub_name, lat, lon = decode_upi_geo(e.get("value", ""))
+                        geo_rows.append({"hub": hub_name, "upi": e.get("value"), "lat": lat, "lon": lon})
+                if geo_rows:
+                    df_geo = pd.DataFrame(geo_rows)
+                    if hasattr(px, "scatter_map"):
+                        fig_map = px.scatter_map(
+                            df_geo,
+                            lat="lat",
+                            lon="lon",
+                            hover_name="hub",
+                            hover_data=["upi"],
+                            zoom=4,
+                            height=380,
+                            title="UPI PSP Nodal Hub Geolocation",
+                        )
+                        fig_map.update_layout(map_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
+                        st.plotly_chart(fig_map, use_container_width=True)
+                    elif hasattr(px, "scatter_mapbox"):
+                        fig_map = px.scatter_mapbox(
+                            df_geo,
+                            lat="lat",
+                            lon="lon",
+                            hover_name="hub",
+                            hover_data=["upi"],
+                            zoom=4,
+                            height=380,
+                            title="UPI PSP Nodal Hub Geolocation",
+                        )
+                        fig_map.update_layout(mapbox_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
+                        st.plotly_chart(fig_map, use_container_width=True)
+                    else:
+                        st.dataframe(df_geo, use_container_width=True, hide_index=True)
+    else:
+        st.info("No bank dispersion hops recorded yet. Load the syndicate case file or add a transfer hop above.")
+
+with tab5:
+    st.markdown("#### Cryptographic Chain of Custody & Case Export")
+    ok_chain, chain_detail = verify_chain()
+    if ok_chain:
+        st.success(f"🟢 {chain_detail}")
+    else:
+        st.error(f"🔴 {chain_detail}")
+
+    cust_col1, cust_col2 = st.columns([1.15, 1])
+
+    with cust_col1:
+        st.markdown("##### Record Custody Handoff / Verification")
+        with st.form("custody_handoff_form", clear_on_submit=True):
+            h_actor = st.text_input(
+                "Receiving Officer / Forensic Lab ID",
+                value=st.session_state.get("verified_officer", ""),
+                placeholder="e.g., FSL-AGRA-02 or SI-MEENA",
+            )
+            h_ev_id = st.selectbox(
+                "Target Evidence / Docket ID",
+                ["CASE-DOCKET"] + [v["evidence_id"] for v in vault_items],
+            )
+            h_action = st.selectbox(
+                "Custody Action",
+                ["CUSTODY_HANDOFF", "FORENSIC_IMAGE_CHECK", "BSA_SEC63_PREP", "COURT_SUBMISSION"],
+            )
+            h_remarks = st.text_input("Seal / Transfer Remarks", placeholder="e.g., Hash verified prior to FSL transfer")
+            if st.form_submit_button("Append Custody Block", type="primary", use_container_width=True):
+                actor_clean = h_actor.strip() or "OFFICER-01"
+                detail_clean = h_remarks.strip() or f"{h_action} recorded"
+                log_custody(actor_clean, h_action, h_ev_id, detail_clean)
+                st.success(f"Appended `{h_action}` block for `{h_ev_id}`.")
+                st.rerun()
+
+    with cust_col2:
+        st.markdown("##### BSA Section 63 & NCRP Readiness")
+        st.write(f"- **Chain Integrity:** {'Passed' if ok_chain else 'Alert'}")
+        st.write(f"- **Two-Step Officer Auth:** {'Verified (' + st.session_state.get('verified_officer', '') + ')' if two_step_ok else 'Pending'}")
+        st.write(f"- **Sealed Evidence Count:** {len(vault_items)} artifacts")
+        st.write(f"- **Secured / Lien Amount:** ₹{metrics['secured_inr']:,.0f} of ₹{metrics['hop_inr']:,.0f}")
+
+    if st.session_state.get("log"):
+        st.markdown("##### Hash-Chained Custody Ledger")
+        flat_log = [
+            {
+                "block": idx + 1,
+                "time": r.get("event", {}).get("time", ""),
+                "actor": r.get("event", {}).get("actor", ""),
+                "action": r.get("event", {}).get("action", ""),
+                "id": r.get("event", {}).get("id", ""),
+                "details": r.get("event", {}).get("details", ""),
+                "prev_prefix": str(r.get("prev_hash", ""))[:12],
+                "hash_prefix": str(r.get("hash", ""))[:12],
+            }
+            for idx, r in enumerate(st.session_state["log"])
+            if "event" in r
+        ]
+        st.dataframe(pd.DataFrame(flat_log), use_container_width=True, hide_index=True)
+
+    if st.session_state.get("timeline"):
+        st.markdown("##### Evidence Intake & Clock Audit")
+        st.dataframe(pd.DataFrame(st.session_state["timeline"]), use_container_width=True, hide_index=True)
+
+    dossier_payload = {
+        "generated_at_ist": now_ist(),
+        "emblem_reference": "State Emblem of India (Lion Capital of Ashoka - Satyameva Jayate)",
+        "chain_status": chain_detail,
+        "two_step_verified_by": st.session_state.get("verified_officer") if two_step_ok else None,
+        "computed_metrics": metrics,
+        "sealed_evidence": vault_items,
+        "extracted_entities": entity_items,
+        "bank_hops": bank_hops,
+        "custody_log": st.session_state.get("log", []),
+    }
+    st.download_button(
+        "⬇️ Download Forensic Case Dossier (JSON)",
+        data=json.dumps(dossier_payload, indent=2, ensure_ascii=False),
+        file_name=f"sakshya_dossier_{datetime.now(IST).strftime('%Y%m%d_%H%M')}.json",
+        mime="application/json",
+        type="primary",
+    )
