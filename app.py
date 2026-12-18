@@ -448,7 +448,7 @@ def load_synthetic_demo():
         (
             "WhatsApp Chat (Complainant 1 - Agra)",
             "VICTIM-NEHA (Agra)",
-            "10:14 AM - Inspector Vikram Rathore: CBI Digital Arrest warrant issued.\n"
+            "10:14 AM - Inspector Vikram Rathore: CBI Digital Arrest warrant issued against national ID!\n"
             "10:16 AM - Inspector Vikram Rathore: Stay on Skype video call, do not tell anyone or family will be arrested.\n"
             "10:19 AM - Inspector Vikram Rathore: Turant Rs 120000 transfer karo UPI kaushal.trades@okaxis par from +919876543210.",
             "IST (UTC+05:30)",
