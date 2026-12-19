@@ -31,6 +31,10 @@ st.set_page_config(
 
 IST = timezone(timedelta(hours=5, minutes=30))
 TWO_STEP_PASSCODE = "202608"
+BG_IMAGE_FILENAME = (
+    "bulb-future-technology-innovation-background-creative-idea-concept-"
+    "artificial-intelligence-background-artificial-intelligence-141652156.webp"
+)
 
 DEFAULT_STATE = {
     "vault": [],
@@ -66,68 +70,77 @@ def reset_workspace(keep_tint: bool = False):
 def apply_classic_forensic_theme(warm_parchment: bool = False):
     if warm_parchment:
         canvas_bg = "#F3EFE6"
-        grid_line = "rgba(21, 94, 99, 0.06)"
         sidebar_bg = "#E7E1D4"
-        surface_bg = "#FCFBF8"
-        surface_alt = "#F0EBE0"
+        surface_bg = "rgba(252, 251, 248, 0.94)"
+        surface_alt = "rgba(240, 235, 224, 0.92)"
         border_col = "#CFC7B6"
         ink_main = "#17191E"
         ink_muted = "#4E5563"
         accent_primary = "#124E54"
         accent_secondary = "#A84619"
         accent_tertiary = "#543263"
-        accent_banner = "linear-gradient(125deg, #103338 0%, #1A4950 58%, #36253D 100%)"
-        pill_bg = "rgba(94, 58, 110, 0.11)"
+        accent_banner = "linear-gradient(125deg, rgba(16, 51, 56, 0.92) 0%, rgba(26, 73, 80, 0.90) 58%, rgba(54, 37, 61, 0.92) 100%)"
+        pill_bg = "rgba(94, 58, 110, 0.14)"
         pill_fg = "#4B2B59"
+        overlay_top = "rgba(243, 239, 230, 0.72)"
+        overlay_bot = "rgba(243, 239, 230, 0.80)"
     else:
-        canvas_bg = "#F7F6F2"
-        grid_line = "rgba(21, 94, 99, 0.05)"
+        canvas_bg = "#0C1824"
         sidebar_bg = "#ECE9E2"
-        surface_bg = "#FFFFFF"
-        surface_alt = "#F1EFEA"
+        surface_bg = "rgba(255, 255, 255, 0.94)"
+        surface_alt = "rgba(241, 239, 234, 0.92)"
         border_col = "#D8D3C8"
         ink_main = "#181A1F"
         ink_muted = "#525866"
         accent_primary = "#155E63"
         accent_secondary = "#B85021"
         accent_tertiary = "#5E3A6E"
-        accent_banner = "linear-gradient(125deg, #123C42 0%, #1C5259 58%, #3A2A42 100%)"
-        pill_bg = "rgba(21, 94, 99, 0.10)"
+        accent_banner = "linear-gradient(125deg, rgba(18, 60, 66, 0.92) 0%, rgba(28, 82, 89, 0.90) 58%, rgba(58, 42, 66, 0.92) 100%)"
+        pill_bg = "rgba(21, 94, 99, 0.14)"
         pill_fg = "#114B4F"
+        overlay_top = "rgba(12, 24, 36, 0.56)"
+        overlay_bot = "rgba(12, 24, 36, 0.66)"
 
     st.markdown(
         f"""<style>
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 html, body, [class*="css"] {{font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; color: {ink_main};}}
 code, pre, .mono {{font-family: 'JetBrains Mono', monospace !important;}}
-.stApp {{background-color: {canvas_bg}; background-image: linear-gradient(to right, {grid_line} 1px, transparent 1px), linear-gradient(to bottom, {grid_line} 1px, transparent 1px); background-size: 32px 32px;}}
+.stApp {{
+  background-color: {canvas_bg};
+  background-image: linear-gradient({overlay_top}, {overlay_bot}), url("{BG_IMAGE_FILENAME}");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}}
 section[data-testid="stSidebar"] {{background-color: {sidebar_bg}; border-right: 1px solid {border_col};}}
 section[data-testid="stSidebar"] .stMarkdown h3 {{letter-spacing: -0.02em; font-weight: 800; color: {ink_main};}}
-.masthead-card {{background: {accent_banner}; color: #F8FAFC; border-radius: 20px; padding: 1.85rem 2.1rem; margin-bottom: 1.1rem; border: 1px solid rgba(232, 197, 130, 0.35); box-shadow: 0 18px 38px -18px rgba(18, 60, 66, 0.42); position: relative; overflow: hidden; text-align: center;}}
-.masthead-card::after {{content: "SAKSHYA // BSA SEC. 63 & NCRP LEDGER"; position: absolute; right: 24px; bottom: 12px; font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; letter-spacing: 0.14em; color: rgba(248, 250, 252, 0.22); pointer-events: none;}}
+.masthead-card {{background: {accent_banner}; color: #FFFFFF; border-radius: 20px; padding: 1.85rem 2.1rem; margin-bottom: 1.1rem; border: 1px solid rgba(232, 197, 130, 0.35); box-shadow: 0 18px 38px -18px rgba(0, 0, 0, 0.55); position: relative; overflow: hidden; text-align: center;}}
+.masthead-card::after {{content: "SAKSHYA // BSA SEC. 63 & NCRP LEDGER"; position: absolute; right: 24px; bottom: 12px; font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; letter-spacing: 0.14em; color: rgba(255, 255, 255, 0.25); pointer-events: none;}}
 .masthead-top {{display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-bottom: 0.95rem;}}
-.docket-tag {{display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); color: #F8FAFC; border: 1px solid rgba(232, 197, 130, 0.32);}}
+.docket-tag {{display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #FFFFFF; border: 1px solid rgba(232, 197, 130, 0.35);}}
 .status-led {{width: 8px; height: 8px; border-radius: 50%; background: #6EE7B7; box-shadow: 0 0 10px #6EE7B7;}}
 .brand-lockup {{display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px;}}
-.sakshya-symbol-box {{width: 54px; height: 54px; border-radius: 15px; background: rgba(232, 197, 130, 0.15); border: 1px solid rgba(232, 197, 130, 0.55); display: flex; align-items: center; justify-content: center; flex-shrink: 0;}}
-.masthead-title {{font-size: clamp(1.55rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin: 0; color: #FFFFFF;}}
+.sakshya-symbol-box {{width: 54px; height: 54px; border-radius: 15px; background: rgba(232, 197, 130, 0.16); border: 1px solid rgba(232, 197, 130, 0.55); display: flex; align-items: center; justify-content: center; flex-shrink: 0;}}
+.masthead-title {{font-size: clamp(1.55rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin: 0; color: #FFFFFF; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);}}
 .masthead-title span {{color: #E8C582;}}
-.masthead-sub {{font-size: 0.96rem; line-height: 1.55; color: #E2E8F0; max-width: 76ch; margin: 0.65rem auto 0 auto;}}
-.brief-strip {{display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid rgba(255, 255, 255, 0.14); text-align: left;}}
-.brief-cell {{background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 12px; padding: 10px 14px;}}
-.brief-label {{font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #CBD5E1;}}
+.masthead-sub {{font-size: 0.96rem; line-height: 1.55; color: #FFFFFF; max-width: 76ch; margin: 0.65rem auto 0 auto; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);}}
+.brief-strip {{display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid rgba(255, 255, 255, 0.16); text-align: left;}}
+.brief-cell {{background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; padding: 10px 14px;}}
+.brief-label {{font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #E2E8F0;}}
 .brief-val {{font-size: 0.92rem; font-weight: 700; color: #FFFFFF; margin-top: 2px; word-break: break-word;}}
-.ai-signal-bar {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_secondary}; border-radius: 14px; padding: 12px 16px; margin-top: 0.85rem; margin-bottom: 1.1rem; font-size: 0.89rem; line-height: 1.5; color: {ink_main}; box-shadow: 0 6px 16px -12px rgba(24, 26, 31, 0.14);}}
-.toolbar-panel {{background: {surface_bg}; border: 1px solid {border_col}; border-radius: 14px; padding: 12px 16px; margin-top: 0.9rem; margin-bottom: 0.6rem; box-shadow: 0 6px 16px -14px rgba(24, 26, 31, 0.14);}}
-[data-testid="stMetric"] {{background: {surface_bg}; border: 1px solid {border_col}; border-top: 3px solid {accent_primary}; padding: 16px 20px; border-radius: 14px; box-shadow: 0 6px 18px -12px rgba(24, 26, 31, 0.12);}}
+.ai-signal-bar {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_secondary}; border-radius: 14px; padding: 12px 16px; margin-top: 0.85rem; margin-bottom: 1.1rem; font-size: 0.89rem; line-height: 1.5; color: {ink_main}; box-shadow: 0 6px 16px -12px rgba(24, 26, 31, 0.25);}}
+.toolbar-panel {{background: {surface_bg}; border: 1px solid {border_col}; border-radius: 14px; padding: 12px 16px; margin-top: 0.9rem; margin-bottom: 0.6rem; box-shadow: 0 6px 16px -14px rgba(24, 26, 31, 0.25);}}
+[data-testid="stMetric"] {{background: {surface_bg}; border: 1px solid {border_col}; border-top: 3px solid {accent_primary}; padding: 16px 20px; border-radius: 14px; box-shadow: 0 6px 18px -12px rgba(24, 26, 31, 0.25);}}
 [data-testid="stMetricLabel"] {{font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: {ink_muted}; font-weight: 700;}}
 [data-testid="stMetricValue"] {{font-family: 'JetBrains Mono', monospace; font-size: clamp(1.25rem, 2.2vw, 1.65rem); font-weight: 700; color: {ink_main};}}
 .stTabs [data-baseweb="tab-list"] {{display: flex; flex-wrap: wrap; gap: 6px; background: {surface_alt}; padding: 6px; border-radius: 14px; border: 1px solid {border_col}; margin-top: 0.5rem; margin-bottom: 0.75rem;}}
 .stTabs [data-baseweb="tab"] {{border-radius: 10px; padding: 9px 15px; font-size: 0.87rem; font-weight: 700; color: {ink_muted}; background: transparent; border: none;}}
-.stTabs [aria-selected="true"] {{background: {surface_bg} !important; color: {accent_primary} !important; border: 1px solid {accent_tertiary} !important; box-shadow: 0 3px 10px rgba(24, 26, 31, 0.06);}}
+.stTabs [aria-selected="true"] {{background: {surface_bg} !important; color: {accent_primary} !important; border: 1px solid {accent_tertiary} !important; box-shadow: 0 3px 10px rgba(24, 26, 31, 0.12);}}
 .source-line-box {{background: {surface_bg}; border: 1px solid {border_col}; padding: 16px 18px; border-radius: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.83rem; line-height: 1.8; overflow-x: auto;}}
-.highlight-line {{background: rgba(184, 80, 33, 0.14); border-left: 4px solid {accent_secondary}; padding: 4px 10px; border-radius: 6px; font-weight: 600; color: {ink_main};}}
-.bait-card {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_tertiary}; padding: 15px 18px; border-radius: 12px; margin-top: 10px; margin-bottom: 12px; font-size: 0.91rem; line-height: 1.55;}}
+.highlight-line {{background: rgba(184, 80, 33, 0.16); border-left: 4px solid {accent_secondary}; padding: 4px 10px; border-radius: 6px; font-weight: 600; color: {ink_main};}}
+.bait-card {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_tertiary}; padding: 15px 18px; border-radius: 12px; margin-top: 10px; margin-bottom: 12px; font-size: 0.91rem; line-height: 1.55; color: {ink_main};}}
 .stButton > button[kind="primary"] {{background: {accent_primary}; color: #FFFFFF; border: 1px solid {accent_primary}; border-radius: 10px; font-weight: 700;}}
 .stButton > button[kind="primary"]:hover {{background: {accent_secondary}; border-color: {accent_secondary}; color: #FFFFFF;}}
 .stButton > button {{border-radius: 10px; font-weight: 600; border: 1px solid {border_col};}}
