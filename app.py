@@ -49,6 +49,7 @@ DEFAULT_STATE = {
     "two_step_verified": False,
     "verified_officer": "",
     "active_docket": "",
+    "active_tab_hint": "Evidence Vault & Intake",
 }
 
 for k, v in DEFAULT_STATE.items():
@@ -102,35 +103,41 @@ code, pre, .mono {{font-family: 'JetBrains Mono', monospace !important;}}
 .stApp {{background-color: {canvas_bg}; background-image: linear-gradient(to right, {grid_line} 1px, transparent 1px), linear-gradient(to bottom, {grid_line} 1px, transparent 1px); background-size: 32px 32px;}}
 section[data-testid="stSidebar"] {{background-color: {sidebar_bg}; border-right: 1px solid {border_col};}}
 section[data-testid="stSidebar"] .stMarkdown h3 {{letter-spacing: -0.02em; font-weight: 800; color: {ink_main};}}
-.masthead-card {{background: {accent_banner}; color: #F8FAFC; border-radius: 20px; padding: 1.8rem 2.1rem; margin-bottom: 1.15rem; border: 1px solid rgba(232, 197, 130, 0.35); box-shadow: 0 18px 38px -18px rgba(18, 60, 66, 0.42); position: relative; overflow: hidden;}}
-.masthead-card::after {{content: "SAKSHYA // BSA SEC. 63 & NCRP LEDGER"; position: absolute; right: 24px; bottom: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; letter-spacing: 0.14em; color: rgba(248, 250, 252, 0.22); pointer-events: none;}}
-.masthead-top {{display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 0.9rem;}}
+.masthead-card {{background: {accent_banner}; color: #F8FAFC; border-radius: 20px; padding: 1.85rem 2.1rem; margin-bottom: 1.1rem; border: 1px solid rgba(232, 197, 130, 0.35); box-shadow: 0 18px 38px -18px rgba(18, 60, 66, 0.42); position: relative; overflow: hidden; text-align: center;}}
+.masthead-card::after {{content: "SAKSHYA // BSA SEC. 63 & NCRP LEDGER"; position: absolute; right: 24px; bottom: 12px; font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; letter-spacing: 0.14em; color: rgba(248, 250, 252, 0.22); pointer-events: none;}}
+.masthead-top {{display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-bottom: 0.95rem;}}
 .docket-tag {{display: inline-flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); color: #F8FAFC; border: 1px solid rgba(232, 197, 130, 0.32);}}
 .status-led {{width: 8px; height: 8px; border-radius: 50%; background: #6EE7B7; box-shadow: 0 0 10px #6EE7B7;}}
-.brand-lockup {{display: flex; align-items: center; gap: 14px;}}
+.brand-lockup {{display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px;}}
 .sakshya-symbol-box {{width: 54px; height: 54px; border-radius: 15px; background: rgba(232, 197, 130, 0.15); border: 1px solid rgba(232, 197, 130, 0.55); display: flex; align-items: center; justify-content: center; flex-shrink: 0;}}
-.masthead-title {{font-size: 2.05rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin: 0; color: #FFFFFF;}}
+.masthead-title {{font-size: clamp(1.55rem, 3vw, 2.1rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin: 0; color: #FFFFFF;}}
 .masthead-title span {{color: #E8C582;}}
-.masthead-sub {{font-size: 0.98rem; line-height: 1.55; color: #E2E8F0; max-width: 80ch; margin-top: 0.65rem;}}
-.brief-strip {{display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid rgba(255, 255, 255, 0.14);}}
+.masthead-sub {{font-size: 0.96rem; line-height: 1.55; color: #E2E8F0; max-width: 76ch; margin: 0.65rem auto 0 auto;}}
+.brief-strip {{display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-top: 1.25rem; padding-top: 1.15rem; border-top: 1px solid rgba(255, 255, 255, 0.14); text-align: left;}}
 .brief-cell {{background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.10); border-radius: 12px; padding: 10px 14px;}}
 .brief-label {{font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #CBD5E1;}}
-.brief-val {{font-size: 0.92rem; font-weight: 700; color: #FFFFFF; margin-top: 2px;}}
-.ai-signal-bar {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_secondary}; border-radius: 14px; padding: 12px 16px; margin-bottom: 1.1rem; font-size: 0.89rem; color: {ink_main}; box-shadow: 0 6px 16px -12px rgba(24, 26, 31, 0.14);}}
+.brief-val {{font-size: 0.92rem; font-weight: 700; color: #FFFFFF; margin-top: 2px; word-break: break-word;}}
+.ai-signal-bar {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_secondary}; border-radius: 14px; padding: 12px 16px; margin-top: 0.85rem; margin-bottom: 1.1rem; font-size: 0.89rem; line-height: 1.5; color: {ink_main}; box-shadow: 0 6px 16px -12px rgba(24, 26, 31, 0.14);}}
+.toolbar-panel {{background: {surface_bg}; border: 1px solid {border_col}; border-radius: 14px; padding: 12px 16px; margin-top: 0.9rem; margin-bottom: 0.6rem; box-shadow: 0 6px 16px -14px rgba(24, 26, 31, 0.14);}}
 [data-testid="stMetric"] {{background: {surface_bg}; border: 1px solid {border_col}; border-top: 3px solid {accent_primary}; padding: 16px 20px; border-radius: 14px; box-shadow: 0 6px 18px -12px rgba(24, 26, 31, 0.12);}}
 [data-testid="stMetricLabel"] {{font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: {ink_muted}; font-weight: 700;}}
-[data-testid="stMetricValue"] {{font-family: 'JetBrains Mono', monospace; font-size: 1.65rem; font-weight: 700; color: {ink_main};}}
-.stTabs [data-baseweb="tab-list"] {{gap: 6px; background: {surface_alt}; padding: 6px; border-radius: 14px; border: 1px solid {border_col};}}
+[data-testid="stMetricValue"] {{font-family: 'JetBrains Mono', monospace; font-size: clamp(1.25rem, 2.2vw, 1.65rem); font-weight: 700; color: {ink_main};}}
+.stTabs [data-baseweb="tab-list"] {{display: flex; flex-wrap: wrap; gap: 6px; background: {surface_alt}; padding: 6px; border-radius: 14px; border: 1px solid {border_col}; margin-top: 0.5rem; margin-bottom: 0.75rem;}}
 .stTabs [data-baseweb="tab"] {{border-radius: 10px; padding: 9px 15px; font-size: 0.87rem; font-weight: 700; color: {ink_muted}; background: transparent; border: none;}}
 .stTabs [aria-selected="true"] {{background: {surface_bg} !important; color: {accent_primary} !important; border: 1px solid {accent_tertiary} !important; box-shadow: 0 3px 10px rgba(24, 26, 31, 0.06);}}
-.source-line-box {{background: {surface_bg}; border: 1px solid {border_col}; padding: 16px 18px; border-radius: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.83rem; line-height: 1.8;}}
+.source-line-box {{background: {surface_bg}; border: 1px solid {border_col}; padding: 16px 18px; border-radius: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.83rem; line-height: 1.8; overflow-x: auto;}}
 .highlight-line {{background: rgba(184, 80, 33, 0.14); border-left: 4px solid {accent_secondary}; padding: 4px 10px; border-radius: 6px; font-weight: 600; color: {ink_main};}}
 .bait-card {{background: {surface_bg}; border: 1px solid {border_col}; border-left: 4px solid {accent_tertiary}; padding: 15px 18px; border-radius: 12px; margin-top: 10px; margin-bottom: 12px; font-size: 0.91rem; line-height: 1.55;}}
 .stButton > button[kind="primary"] {{background: {accent_primary}; color: #FFFFFF; border: 1px solid {accent_primary}; border-radius: 10px; font-weight: 700;}}
 .stButton > button[kind="primary"]:hover {{background: {accent_secondary}; border-color: {accent_secondary}; color: #FFFFFF;}}
 .stButton > button {{border-radius: 10px; font-weight: 600; border: 1px solid {border_col};}}
 div[data-testid="stForm"] {{background: {surface_bg}; border: 1px solid {border_col}; border-radius: 16px; padding: 1.35rem;}}
-.chip-pill {{display: inline-block; background: {pill_bg}; color: {pill_fg}; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; padding: 3px 9px; border-radius: 6px; margin-right: 6px;}}
+.chip-pill {{display: inline-block; background: {pill_bg}; color: {pill_fg}; font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; padding: 3px 9px; border-radius: 6px; margin-right: 6px; margin-bottom: 4px;}}
+@media (max-width: 768px) {{
+  .masthead-card {{padding: 1.25rem 1.1rem; border-radius: 16px;}}
+  .brief-strip {{grid-template-columns: repeat(2, minmax(130px, 1fr)); gap: 8px;}}
+  div[data-testid="stForm"] {{padding: 1rem;}}
+}}
 </style>""",
         unsafe_allow_html=True,
     )
@@ -635,18 +642,36 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Sealed Exhibits", len(vault_items))
+m2.metric("Extracted Entities", len(entity_items))
+m3.metric("Secured / Lien Trail", f"₹{metrics['secured_inr']:,.0f}")
+m4.metric("Cross-Exhibit Pivots", metrics["cross_linked_count"])
+
+st.markdown('<div class="toolbar-panel">', unsafe_allow_html=True)
+tb_left, tb_mid, tb_right = st.columns([1.4, 1.0, 1.0])
+with tb_left:
+    st.markdown(
+        f"<span class='chip-pill'>ACTIVE SECTION</span> <strong>{st.session_state.get('active_tab_hint', 'Evidence Vault & Intake')}</strong> &nbsp;|&nbsp; <span class='mono'>Blocks: {len(st.session_state.get('log', []))}</span>",
+        unsafe_allow_html=True,
+    )
+with tb_mid:
+    if st.button("🩺 Run Diagnostics", use_container_width=True):
+        run_diagnostics()
+        st.rerun()
+with tb_right:
+    if st.button("📁 Prepare JSON Export", use_container_width=True):
+        st.session_state["dossier_generated"] = True
+        st.session_state["active_tab_hint"] = "Custody & Export"
+        st.rerun()
+st.markdown("</div>", unsafe_allow_html=True)
+
 if vault_items or bank_hops:
     shared_txt = ", ".join(metrics["cross_linked_items"]) if metrics["cross_linked_items"] else "None yet"
     st.markdown(
         f"""<div class="ai-signal-bar"><span class="chip-pill">CORRELATION ENGINE</span> <strong>Cross-Exhibit Pivots:</strong> {shared_txt} &nbsp;|&nbsp; <strong>Flagged Exposure:</strong> ₹{metrics['flagged_inr']:,.0f} &nbsp;|&nbsp; <strong>Unsecured / Active Trail:</strong> ₹{metrics['unsecured_inr']:,.0f}</div>""",
         unsafe_allow_html=True,
     )
-
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Sealed Exhibits", len(vault_items))
-m2.metric("Extracted Entities", len(entity_items))
-m3.metric("Secured / Lien Trail", f"₹{metrics['secured_inr']:,.0f}")
-m4.metric("Cross-Exhibit Pivots", metrics["cross_linked_count"])
 
 tab_vault, tab_scam, tab_finance, tab_audio, tab_custody = st.tabs(
     [
@@ -659,7 +684,8 @@ tab_vault, tab_scam, tab_finance, tab_audio, tab_custody = st.tabs(
 )
 
 with tab_vault:
-    col_in, col_list = st.columns([1.05, 1.25])
+    st.session_state["active_tab_hint"] = "Evidence Vault & Intake"
+    col_in, col_list = st.columns([1.0, 1.25], gap="large")
     with col_in:
         st.markdown("#### Seal New Digital Exhibit")
         with st.form("seal_evidence_form", clear_on_submit=True):
@@ -706,6 +732,7 @@ with tab_vault:
             st.dataframe(pd.DataFrame(entity_items), use_container_width=True, hide_index=True)
 
 with tab_scam:
+    st.session_state["active_tab_hint"] = "Scam & BNS Triage"
     st.markdown("#### Hinglish / English Scam Pattern & BNS 2023 Mapping")
     default_triage_text = "\n\n".join(v["text"] for v in vault_items) if vault_items else ""
     triage_input = st.text_area("Artifact Text for Triage", value=default_triage_text, height=150, placeholder="Enter or paste message or call transcript text to screen for scam indicators and BNS/IT Act mappings...")
@@ -737,6 +764,7 @@ with tab_scam:
         st.markdown(f'<div class="bait-card"><strong>Query ({qa["time"]}):</strong> {qa["q"]}<br><br>{qa["a"]}</div>', unsafe_allow_html=True)
 
 with tab_finance:
+    st.session_state["active_tab_hint"] = "Mule & VDA Trail"
     st.markdown("#### Multi-Layer Bank, Mule & Crypto (VDA) Hop Ledger")
     with st.form("add_hop_form", clear_on_submit=True):
         c1, c2, c3, c4 = st.columns(4)
@@ -786,6 +814,7 @@ with tab_finance:
         st.info("No financial hops recorded yet. Add a hop above to track fund movement and lien/freeze status.")
 
 with tab_audio:
+    st.session_state["active_tab_hint"] = "Audio & Deepfake Lab"
     st.markdown("#### Voice & Deepfake Screening (WAV Waveform & Cadence Analysis)")
     wav_file = st.file_uploader("Upload Uncompressed PCM WAV Audio (.wav)", type=["wav"])
     if wav_file is not None:
@@ -806,6 +835,7 @@ with tab_audio:
         st.info("Upload a `.wav` recording to inspect amplitude envelope stability and synthetic voice indicators.")
 
 with tab_custody:
+    st.session_state["active_tab_hint"] = "Custody & Export"
     st.markdown("#### Cryptographic Chain of Custody & Court/NCRP Dossier")
     chain_ok_now, chain_msg_now = verify_chain()
     if chain_ok_now:
