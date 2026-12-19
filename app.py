@@ -1,5 +1,4 @@
-
-        ("Leads reviewed by a human (accept / edit / reject)", 15,
+ ("Leads reviewed by a human (accept / edit / reject)", 15,
          _frac(len([x for x in leads if x["status"] != "new"]), len(leads)) if n else 0.0,     # an empty case earns nothing
          "Review findings in the Intelligence tab."),
         ("Timeline has 5+ timestamped events", 5, 1.0 if n_events >= 5 else n_events / 5, "Analyse more evidence."),
