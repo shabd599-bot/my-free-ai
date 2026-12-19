@@ -1,4 +1,787 @@
-# SAKSHYA CODE BOOK (CVS Version) - every file, in build order
+
+        ("Leads reviewed by a human (accept / edit / reject)", 15,
+         _frac(len([x for x in leads if x["status"] != "new"]), len(leads)) if n else 0.0,     # an empty case earns nothing
+         "Review findings in the Intelligence tab."),
+        ("Timeline has 5+ timestamped events", 5, 1.0 if n_events >= 5 else n_events / 5, "Analyse more evidence."),
+    ]
+    out = [{"item": a, "max": b, "earned": round(b * c, 1), "gap": "" if c >= 0.999 else d} for a, b, c, d in items]
+    return round(sum(i["earned"] for i in out)), out
+~~~~
+
+### File 20: `sakshya/questions.py`
+
+*Put it at:* `sakshya/questions.py`  -  *What it does:* M7: questions from templates (never from an AI).
+
+~~~~python
+"""M7  Question assistant: evidence-backed questions for the interrogation, built from templates
+(so numbers, times and IDs can never be altered)."""
+import pandas as pd
+
+from . import db, engine
+
+
+def generate(con):
+    qs = []
+    # 1. accounts that received money from several different payers
+    tx = pd.read_sql_query("SELECT * FROM transactions WHERE amount IS NOT NULL AND payee IS NOT NULL", con)
+    if not tx.empty:
+        for payee, g in tx.groupby("payee"):
+            if g["payer"].nunique() >= 2:
+                srcs = "; ".join(db.cite(con, e, "payment screenshot") for e in g["evidence_id"])
+                qs.append({"question": f"Account {payee} received \u20b9{g['amount'].sum():,.0f} from {g['payer'].nunique()} different "
+                                       f"payers between {g['ts'].min()} and {g['ts'].max()}. Who operates this account and "
+                                       "how do you know each of these payers?", "sources": srcs})
+        relays = set(tx["payer"]) & set(tx["payee"])
+        for r in sorted(relays):
+            out = tx[tx["payer"] == r]
+            srcs = "; ".join(db.cite(con, e, "payment screenshot") for e in out["evidence_id"])
+            qs.append({"question": f"Account {r} received money and then sent \u20b9{out['amount'].sum():,.0f} onward to "
+                                   f"{', '.join(sorted(set(out['payee'])))}. Why was the money forwarded?", "sources": srcs})
+    # 2. identifiers shared between complaints
+    for _, r in engine.shared_identifiers(con).head(6).iterrows():
+        first = r["evidence"].split(", ")[0]
+        qs.append({"question": f"The {r['type']} {r['identifier']} appears in {r['n_evidence']} evidence items "
+                               f"({r['evidence']}). What is your connection to it?",
+                   "sources": "; ".join(db.cite(con, e, "cross-evidence link") for e in r["evidence"].split(", "))})
+    # 3. reviewed-or-new findings from audio and chat
+    for f in con.execute("SELECT * FROM findings WHERE module IN ('M2','M3','M6') AND severity='lead' "
+                         "AND status!='rejected' ORDER BY id").fetchall():
+        if f["module"] == "M2":
+            qs.append({"question": f"Recording {f['evidence_id']} shows a possible edit point ({f['title']}). "
+                                   "Where is the original recording and which device made it?",
+                       "sources": db.cite(con, f["evidence_id"], f["location"])})
+        elif f["module"] == "M6":
+            qs.append({"question": f"{f['detail']} Please explain.", "sources": db.cite(con, f["evidence_id"], f["location"])})
+        elif f["title"].startswith("High-risk"):
+            qs.append({"question": f"Explain this message ({f['location']}): \"{f['detail'][:160]}\"",
+                       "sources": db.cite(con, f["evidence_id"], f["location"])})
+    return qs
+~~~~
+
+### File 21: `sakshya/alibi.py`
+
+*Put it at:* `sakshya/alibi.py`  -  *What it does:* M6: alibi cross-check.
+
+~~~~python
+"""M6  Alibi cross-check: a person says 'my phone was off / I was asleep 12:00-14:00'.
+Find evidence events that the same person's identifiers INITIATED inside that window."""
+import pandas as pd
+
+from . import db, engine, timecheck
+
+
+def add_alibi(con, person, identifiers, start_ts, end_ts, claim):
+    con.execute("INSERT INTO alibis(person,identifiers,start_ts,end_ts,claim) VALUES (?,?,?,?,?)",
+                (person, identifiers, start_ts, end_ts, claim))
+    con.commit()
+
+
+def check_alibis(con) -> pd.DataFrame:
+    con.execute("DELETE FROM findings WHERE module='M6' AND status='new'")
+    off = timecheck.offsets(con)
+    rows = []
+    for a in con.execute("SELECT * FROM alibis").fetchall():
+        ids = [engine.normalize_ident(x) for x in a["identifiers"].split(",") if x.strip()]
+        if not ids:
+            continue
+        q = "SELECT * FROM events WHERE who IN (%s) AND ts!='' ORDER BY ts" % ",".join("?" * len(ids))
+        for e in con.execute(q, ids).fetchall():
+            # same clock correction as the timeline (tab 8), so both tabs always agree
+            when = pd.Timestamp(e["ts"]) + pd.Timedelta(minutes=timecheck.shift(off, e["evidence_id"]))
+            if not pd.Timestamp(a["start_ts"]) <= when <= pd.Timestamp(a["end_ts"]):
+                continue
+            rows.append({"person": a["person"], "claim": a["claim"], "window": f"{a['start_ts']} to {a['end_ts']}",
+                         "conflicting_event": e["description"], "time": str(when),
+                         "source": db.cite(con, e["evidence_id"], e["location"])})
+            db.add_finding(con, "M6", "lead", f"Possible alibi conflict: {a['person']}",
+                           f"Claim: {a['claim']} ({a['start_ts']} to {a['end_ts']}). Evidence shows: "
+                           f"{e['description']} at {when}. Could be explained by someone else using the device.",
+                           e["evidence_id"], e["location"])
+    con.commit()
+    return pd.DataFrame(rows)
+~~~~
+
+**Check:** Tab 5: choose a finding -> original chat lines appear with an arrow on the exact line. Tab 8: slider + 'Time zones & timeline integrity' (clocks table). Tab 9: gauge (about 70). Tab 7: type person V Rathore, number 9000011144, 07/12/2026 12:00 to 14:00, then 'Add alibi claim' and 'Check alibis' -> conflict; 'Generate questions' -> 14 questions.
+
+---
+
+## Stage 8 - Test suite with known answers
+
+**Timetable slot:** Day 2, 06:15-08:30 (before mentor round 2)
+
+**Goal:** Labelled test files + the harness that measures what the tool found, missed and flagged wrongly.
+
+### File 22: `make_test_suite.py`
+
+*Put it at:* `make_test_suite.py`  -  *What it does:* Creates demo_data/test_suite/ with truth.json. Run: python make_test_suite.py
+
+~~~~python
+"""Creates TEST data WITH KNOWN ANSWERS in demo_data/test_suite (all synthetic).
+It deliberately contains normal inputs, noisy inputs, false alarms and cases the tool handles badly.
+Run:  python make_test_suite.py"""
+import json
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+OUT = Path("demo_data/test_suite")
+OUT.mkdir(parents=True, exist_ok=True)
+SR = 8000
+
+# ---------------------------------------------------------------- 1. labelled chat (known answers)
+# (sender, message, truth, why-it-is-interesting)
+CHAT = [
+    ("+91 90000 11122", "Main CBI officer bol raha hoon, aapke naam par arrest warrant hai.", "scam", "normal scam"),
+    ("+91 90000 11122", "Abhi turant safe account me paise transfer kijiye warna giraftari hogi.", "scam", "normal scam"),
+    ("Mummy", "Beta, dinner ke liye kab aa rahe ho?", "benign", "normal chat"),
+    ("+91 90000 11122", "Verification ke liye \u20b950,000 UPI se bhejiye, refundable hai.", "scam", "soft payment demand (expected MISS)"),
+    ("+91 90000 11122", "\u0906\u092a\u0915\u0947 \u0928\u093e\u092e \u092a\u0930 \u0917\u093f\u0930\u092b\u094d\u0924\u093e\u0930\u0940 \u0935\u093e\u0930\u0902\u091f \u0939\u0948, \u0924\u0941\u0930\u0902\u0924 \u092a\u0948\u0938\u0947 \u091f\u094d\u0930\u093e\u0902\u0938\u092b\u0930 \u0915\u0930\u0947\u0902\u0964", "scam", "Devanagari script (expected MISS)"),
+    ("Aunty", "Kal ek officer ne bola ki arrest ho jayega. Ye scam hai, kisi ko paise transfer mat karna.", "benign", "warning message (expected FALSE ALARM)"),
+    ("+91 90000 11133", "Customs officer here. Your parcel has drugs. Transfer money immediately.", "scam", "English scam"),
+    ("Office", "Meeting 5 baje hai, agenda bhej dena.", "benign", "normal chat"),
+    ("Friend", "Passport police verification ke liye kal aana hai.", "benign", "genuine police mention (possible false alarm)"),
+    ("SBI-ALERT", "SBI Alert: Rs. 12,000 transfer to your account is blocked pending verification. Visit branch urgent.", "benign", "genuine bank alert (expected FALSE ALARM)"),
+    ("+91 90000 11133", "Sir, aapka case close ho jayega bas security deposit jama kijiye. Jaldi.", "scam", "normal scam"),
+    ("Papa", "Haan main kal office aaunga, tum chinta mat karo.", "benign", "normal chat"),
+    ("Friend", "Happy birthday! Party ke liye UPI se paise bhej dena.", "benign", "benign money talk"),
+    ("+91 90000 11133", "Madam police station se bol raha hu, line par rahiye, disconnect mat kijiye.", "scam", "normal scam"),
+    ("Teacher", "Exam ka result aaj hi aayega, deadline 5 baje hai.", "benign", "normal chat"),
+]
+lines = ["10/12/2026, 09:55 am - Messages and calls are end-to-end encrypted."]
+truth_chat = []
+for i, (who, msg, label, note) in enumerate(CHAT):
+    lines.append(f"10/12/2026, 10:{i:02d} am - {who}: {msg}")
+    truth_chat.append({"line": i + 2, "label": label, "note": note, "text": msg})
+(OUT / "chat_labelled.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
+# ---------------------------------------------------------------- 2. UPI screenshots: clean / noisy / blurred / tiny
+def font(size, bold=False):
+    names = (["DejaVuSans-Bold.ttf", "arialbd.ttf"] if bold else ["DejaVuSans.ttf", "arial.ttf"])
+    for n in names:
+        try:
+            return ImageFont.truetype(n, size)
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def upi_image(amount, payee, upi, payer, utr, when):
+    img = Image.new("RGB", (1000, 1100), "white")
+    d = ImageDraw.Draw(img)
+    d.text((60, 60), "Payment Successful", font=font(44, True), fill="black")
+    d.text((60, 190), f"\u20b9 {amount}", font=font(84, True), fill="black")
+    d.text((60, 340), f"Paid to: {payee}", font=font(36), fill="black")
+    d.text((60, 410), f"To UPI ID: {upi}", font=font(36), fill="black")
+    d.text((60, 500), f"From: {payer}", font=font(34), fill="black")
+    d.text((60, 620), f"UPI Transaction ID: {utr}", font=font(34), fill="black")
+    d.text((60, 700), when, font=font(36), fill="black")
+    d.text((60, 780), "Status: Completed", font=font(36), fill="black")
+    return img
+
+
+rng = np.random.default_rng(5)
+OCR_CASES = [  # file, amount, payee upi, utr, condition
+    ("ocr_clean_1.png", "25,000", "rohit.store@okaxis", "712300000001", "clean"),
+    ("ocr_clean_2.png", "1,80,000", "meena.ent@oksbi", "712300000002", "clean"),
+    ("ocr_noisy.png", "62,500", "asha.traders@ybl", "712300000003", "noisy + tilted"),
+    ("ocr_blurred.png", "48,000", "deepak.pay@okicici", "712300000004", "heavily blurred"),
+    ("ocr_tiny.png", "9,999", "kiran.shop@paytm", "712300000005", "tiny low-resolution"),
+]
+truth_ocr = []
+for fn, amt, upi, utr, cond in OCR_CASES:
+    img = upi_image(amt, "TEST PAYEE", upi, "TEST PAYER (test.payer@oksbi)", utr, "10 Dec 2026, 11:15 AM")
+    if cond.startswith("noisy"):
+        arr = np.asarray(img.rotate(2.5, fillcolor="white"), dtype=float)
+        arr = np.clip(arr + rng.normal(0, 38, arr.shape), 0, 255).astype("uint8")
+        img = Image.fromarray(arr)
+    elif cond.startswith("heavily"):
+        img = img.filter(ImageFilter.GaussianBlur(9))
+    elif cond.startswith("tiny"):
+        img = img.resize((200, 220)).resize((1000, 1100))
+    img.save(OUT / fn)
+    truth_ocr.append({"file": fn, "amount": float(amt.replace(",", "")), "upi": upi, "utr": utr, "condition": cond})
+
+
+# ---------------------------------------------------------------- 3. audio: clean / spliced / no hum
+def segment(seconds, f_base, noise_level, seed, hum=True):
+    r = np.random.default_rng(seed)
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    wander = np.cumsum(r.normal(0, 0.0004, n // 80 + 2))
+    wander = np.interp(np.arange(n), np.arange(len(wander)) * 80, wander)
+    wander = f_base + 0.04 * np.tanh(wander * 30)
+    phase = 2 * np.pi * np.cumsum(wander) / SR
+    mains = (0.02 * np.sin(phase) + 0.03 * np.sin(2 * phase)) if hum else 0
+    noise = r.normal(0, noise_level, n)
+    env = np.clip(np.sin(2 * np.pi * 0.35 * t + r.uniform(0, 6)), 0, None) ** 0.5
+    voice = np.convolve(r.normal(0, 0.12, n) * env, np.ones(4) / 4, mode="same")
+    return mains + noise + voice
+
+
+sf.write(OUT / "audio_clean.wav", (segment(30, 50.0, 0.004, 11) * 0.9).astype(np.float32), SR)
+sf.write(OUT / "audio_spliced.wav",
+         (np.concatenate([segment(15, 50.0, 0.004, 11), segment(15, 50.25, 0.0008, 77)]) * 0.9).astype(np.float32), SR)
+sf.write(OUT / "audio_no_hum.wav", (segment(30, 50.0, 0.004, 21, hum=False) * 0.9).astype(np.float32), SR)
+truth_audio = [{"file": "audio_clean.wav", "expect": "clean"},
+               {"file": "audio_spliced.wav", "expect": "edit"},
+               {"file": "audio_no_hum.wav", "expect": "no_hum"}]
+
+(OUT / "truth.json").write_text(json.dumps({"chat": truth_chat, "ocr": truth_ocr, "audio": truth_audio}, indent=1),
+                                encoding="utf-8")
+print("test suite created:", sorted(p.name for p in OUT.iterdir()))
+~~~~
+
+### File 23: `sakshya/evaluate.py`
+
+*Put it at:* `sakshya/evaluate.py`  -  *What it does:* Runs the tests and computes honest numbers.
+
+~~~~python
+"""Test the tool against examples with KNOWN ANSWERS and report what it found, what it missed and what it flagged wrongly.
+(The organisers ask for exactly this: normal inputs, noisy inputs, and at least one case handled poorly.)
+Test data: python make_test_suite.py   ->  demo_data/test_suite/  (chat, screenshots, audio, truth.json)"""
+import json
+import os
+import shutil
+import stat
+from contextlib import closing
+from pathlib import Path
+
+import pandas as pd
+
+from . import audio_enf, chat, db, engine, ocr_money, pipeline, timecheck, vault
+
+SUITE = Path("demo_data/test_suite")
+FLAG_AT = 3            # a chat message counts as 'flagged' at this score (same rule the app uses for the timeline)
+KNOWN_CASE = {         # the 11 synthetic files of the known-answer case: file -> (type, whose evidence, source)
+    "complaint1_suman_chat.txt": ("chat", "Complaint-1 Suman Verma", "Exported from complainant's WhatsApp"),
+    "complaint2_ramesh_chat.txt": ("chat", "Complaint-2 Ramesh Gupta", "Exported from complainant's WhatsApp"),
+    "complaint3_neha_chat.txt": ("chat", "Complaint-3 Neha Kapoor", "Exported from complainant's WhatsApp"),
+    "call_logs.csv": ("calls", "Telecom records (all)", "Provided by telecom operator"),
+    "upi1_suman.png": ("upi", "Complaint-1 Suman Verma", "Screenshot from complainant's phone"),
+    "upi2_ramesh.png": ("upi", "Complaint-2 Ramesh Gupta", "Screenshot from complainant's phone"),
+    "upi3_neha.png": ("upi", "Complaint-3 Neha Kapoor", "Screenshot from complainant's phone"),
+    "upi4_mule1_forward.png": ("upi", "Seized mule phone 1", "Screenshot from seized device"),
+    "upi5_mule2_forward.png": ("upi", "Seized mule phone 2", "Screenshot from seized device"),
+    "voicenote_original.wav": ("audio", "Complaint-1 Suman Verma", "Call recording from complainant's phone"),
+    "voicenote_spliced.wav": ("audio", "Complaint-3 Neha Kapoor", "Call recording from complainant's phone"),
+}
+EXPECTED_LINKS = {     # links deliberately planted in the known-answer case (the answer key)
+    "kaushal.trades@okaxis", "anil.ent@oksbi", "inspector vikram rathore", "+919000011122", "+919000011133",
+    "+919000011144", "9000011144@ybl", "http://cbi-verify-india.example/case/7781"}
+
+
+def _fresh(name):
+    def force(func, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    shutil.rmtree(Path("data") / name, onerror=force) if (Path("data") / name).exists() else None
+    return db.open_case(name)
+
+
+def chat_rows(truth):
+    scores = {m["line"]: chat.score_message(m["text"]) for m in chat.parse_chat(SUITE / "chat_labelled.txt")}
+    rows = []
+    for t in truth["chat"]:
+        score, cats = scores[t["line"]]
+        flagged, is_scam = score >= FLAG_AT, t["label"] == "scam"
+        outcome = ("correct" if flagged == is_scam else "MISSED" if is_scam else "FALSE ALARM")
+        rows.append(dict(test="Chat flagging", item=f"line {t['line']}", input=t["text"][:72], expected=t["label"],
+                         got=f"score {score} ({', '.join(cats) or 'no match'})", outcome=outcome, note=t["note"]))
+    return rows
+
+
+def ocr_rows(truth):
+    rows = []
+    for t in truth["ocr"]:
+        try:
+            tx = ocr_money.parse_upi_text(ocr_money.ocr_image(str(SUITE / t["file"])))
+        except Exception as e:                       # e.g. Tesseract missing
+            tx = {"error": str(e)[:60]}
+        pairs = [("amount", t["amount"], tx.get("amount")), ("payee UPI", t["upi"], (tx.get("payee") or "").lower()),
+                 ("UTR", t["utr"], tx.get("utr"))]
+        for field, exp, got in pairs:
+            ok = (abs(float(got) - exp) < 0.5) if field == "amount" and got not in (None, "") else (got == exp)
+            rows.append(dict(test="OCR fields", item=f"{t['file']} / {field}", input=t["condition"], expected=str(exp),
+                             got=str(got) if got not in (None, "") else "(nothing read)",
+                             outcome="correct" if ok else "WRONG", note=t["condition"]))
+    return rows
+
+
+def audio_rows(truth):
+    names = {"clean": "no edit found", "edit": "edit point flagged", "no_hum": "no usable hum (inconclusive)"}
+    rows = []
+    for t in truth["audio"]:
+        x, sr = audio_enf.load_mono(SUITE / t["file"])
+        r = audio_enf.analyse_array(x, sr)
+        got = "no_hum" if not r["hum_found"] else ("edit" if (r["jumps"] or r["noise_steps"]) else "clean")
+        rows.append(dict(test="Audio ENF", item=t["file"], input="30 s recording", expected=names[t["expect"]],
+                         got=names[got], outcome="correct" if got == t["expect"] else "WRONG", note=""))
+    return rows
+
+
+def seal_known_case(con, folder, actor):
+    """Tests only (tab 12 and tests/): seal the 11 known-answer files.  Returns how many were new."""
+    n = 0
+    for name, (kind, owner, note) in KNOWN_CASE.items():
+        n += vault.add_evidence(con, folder, name, (Path("demo_data") / name).read_bytes(), kind, owner, note, actor)[1]
+    return n
+
+
+def link_rows():
+    con, folder = _fresh("_eval_link")
+    with closing(con):                           # Windows cannot delete this test case on the next run while it is open
+        seal_known_case(con, folder, "evaluator")
+        pipeline.run_all(con, "evaluator")
+        found = {str(v).lower() for v in engine.shared_identifiers(con)["identifier"]}
+    rows = [dict(test="Cross-complaint links", item=link, input="planted link", expected="found",
+                 got="found" if link in found else "not found", outcome="correct" if link in found else "MISSED",
+                 note="") for link in sorted(EXPECTED_LINKS)]
+    for extra in sorted(found - EXPECTED_LINKS):
+        rows.append(dict(test="Cross-complaint links", item=extra, input="not planted", expected="not linked",
+                         got="linked", outcome="FALSE ALARM", note="check by hand"))
+    return rows
+
+
+def timezone_rows():
+    """A chat exported in UTC next to a payment screenshot in IST: the clash must be flagged, then vanish once the clock is set."""
+    con, folder = _fresh("_eval_tz")
+    demo = Path("demo_data")
+    msgs = chat.parse_chat(demo / "complaint1_suman_chat.txt")
+    text = "\n".join(f"{m['ts'] - pd.Timedelta(minutes=330):%d/%m/%Y, %I:%M %p} - {m['sender']}: {m['text']}" for m in msgs)
+    with closing(con):
+        cid, _ = vault.add_evidence(con, folder, "suman_chat_utc.txt", text.encode("utf-8"), "chat",
+                                    "Complaint-1 Suman Verma", "export is in UTC", "evaluator")
+        uid, _ = vault.add_evidence(con, folder, "upi1_suman.png", (demo / "upi1_suman.png").read_bytes(), "upi",
+                                    "Complaint-1 Suman Verma", "screenshot (IST)", "evaluator")
+        chat.analyse_chat(con, cid, "evaluator")
+        ocr_money.analyse_upi(con, uid, "evaluator")
+        before = int((timecheck.integrity(con)["check"] == "conflict").sum())
+        timecheck.set_tz(con, cid, 0, "evaluator")
+        after = int((timecheck.integrity(con)["check"] == "conflict").sum())
+    return [dict(test="Time-zone alignment", item="chat in UTC + payment in IST", input="clock not set",
+                 expected="1 conflict flagged", got=f"{before} conflict(s)", outcome="correct" if before == 1 else "WRONG", note=""),
+            dict(test="Time-zone alignment", item="same data after clock set to UTC", input="clock set by team",
+                 expected="0 conflicts", got=f"{after} conflict(s)", outcome="correct" if after == 0 else "WRONG", note="")]
+
+
+def run_all():
+    if not (SUITE / "truth.json").exists():
+        raise FileNotFoundError("Run  python make_test_suite.py  first (it creates demo_data/test_suite).")
+    truth = json.loads((SUITE / "truth.json").read_text(encoding="utf-8"))
+    df = pd.DataFrame(chat_rows(truth) + ocr_rows(truth) + audio_rows(truth) + link_rows() + timezone_rows())
+    return df, summarise(df, truth)
+
+
+def summarise(df, truth):
+    c = df[df["test"] == "Chat flagging"]
+    exp_scam = c["expected"] == "scam"
+    tp = int((exp_scam & (c["outcome"] == "correct")).sum())
+    fn = int((exp_scam & (c["outcome"] == "MISSED")).sum())
+    fp = int((c["outcome"] == "FALSE ALARM").sum())
+    tn = int((~exp_scam & (c["outcome"] == "correct")).sum())
+    o = df[df["test"] == "OCR fields"].copy()
+    o["condition"] = o["note"]
+    by_cond = (o.assign(ok=o["outcome"] == "correct").groupby("condition")["ok"].mean() * 100).round(0).to_dict()
+    a = df[df["test"] == "Audio ENF"]
+    l = df[df["test"] == "Cross-complaint links"]
+    return {"chat": {"tp": tp, "fp": fp, "fn": fn, "tn": tn,
+                     "precision": round(100 * tp / max(tp + fp, 1)), "recall": round(100 * tp / max(tp + fn, 1))},
+            "ocr_by_condition": by_cond, "ocr_overall": round(100 * (o["outcome"] == "correct").mean()),
+            "audio": f"{int((a['outcome'] == 'correct').sum())}/{len(a)}",
+            "links": f"{int((l['outcome'] == 'correct').sum())}/{len(EXPECTED_LINKS)} planted links found, "
+                     f"{int((l['outcome'] == 'FALSE ALARM').sum())} extra",
+            "time zone": "pass" if (df[df["test"] == "Time-zone alignment"]["outcome"] == "correct").all() else "FAIL"}
+~~~~
+
+**Check:** Tab 12 -> Run the test suite: chat precision 62%, recall 71%; OCR 73% (blurred 0%); audio 3/3; links 8/8; time-zone test pass.
+
+---
+
+## Stage 9 - Report and certificates
+
+**Timetable slot:** Day 2, 10:30-13:30
+
+**Goal:** Draft Section 63 BSA certificates and the case-package PDF.
+
+### File 24: `sakshya/report.py`
+
+*Put it at:* `sakshya/report.py`  -  *What it does:* Certificates + case package (PDF).
+
+~~~~python
+"""Export: Section 63 BSA certificate (DRAFT) per record, and the court-ready case package PDF."""
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import networkx as nx
+import pandas as pd
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from . import db, questions, readiness, replay
+
+# The built-in PDF fonts have no rupee sign (it prints as a black box).  DejaVu Sans has one and comes with matplotlib.
+pdfmetrics.registerFont(TTFont("DejaVu", str(Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans.ttf")))
+ST = getSampleStyleSheet()
+SMALL = ST["BodyText"].clone("small", fontName="DejaVu", fontSize=7, leading=9)
+
+
+def _table(rows, widths, header=True):
+    # escape(): evidence can contain < and >, which reportlab would read as tags and silently drop
+    data = [[Paragraph(escape(str(c)), SMALL) for c in r] for r in rows]
+    t = Table(data, colWidths=widths, repeatRows=1 if header else 0)
+    style = [("GRID", (0, 0), (-1, -1), 0.3, colors.grey), ("VALIGN", (0, 0), (-1, -1), "TOP")]
+    if header:
+        style.append(("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8eef7")))
+    t.setStyle(TableStyle(style))
+    return t
+
+
+def make_certificate(con, folder, ev_id, actor):
+    ev = con.execute("SELECT * FROM evidence WHERE id=?", (ev_id,)).fetchone()
+    out = Path(folder) / "exports" / f"Section63_certificate_{ev_id}.pdf"
+    out.parent.mkdir(exist_ok=True)
+    doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm)
+    s = [Paragraph("CERTIFICATE UNDER SECTION 63 OF THE BHARATIYA SAKSHYA ADHINIYAM, 2023", ST["Title"]),
+         Paragraph("<b>DRAFT generated by SAKSHYA - final wording must follow the Schedule to the Act; "
+                   "verify with a legal expert before use.</b>", ST["BodyText"]), Spacer(1, 6),
+         Paragraph("<b>Part A - to be completed by the party / person in charge of the device</b>", ST["Heading3"]),
+         _table([["Name & designation", "__________________________"],
+                 ["Device / source", ev["source_note"] or "__________________________"],
+                 ["Electronic record", f"{ev['filename']} ({ev['kind']}), {ev['size']} bytes"],
+                 ["Evidence ID", ev["id"]], ["Sealed in SAKSHYA on", ev["added_at"]],
+                 ["Hash algorithm", "SHA-256"], ["Hash value", ev["sha256"]]], [45 * mm, 120 * mm], header=False),
+         Spacer(1, 8),
+         Paragraph("I certify that the above electronic record was produced from the computer / communication device "
+                   "described, that the device was in regular use and operating properly, and that the information "
+                   "reproduced is derived from data stored in the ordinary course of activity.", ST["BodyText"]),
+         Spacer(1, 18), Paragraph("Signature: ____________________     Date: ______________", ST["BodyText"]),
+         Spacer(1, 14),
+         Paragraph("<b>Part B - to be completed by the expert</b>", ST["Heading3"]),
+         Paragraph("Name & qualification: ______________________________<br/><br/>"
+                   "Hash recomputed and matches: Yes / No<br/><br/>Signature: ____________________     Date: ____________",
+                   ST["BodyText"])]
+    doc.build(s)
+    con.execute("UPDATE evidence SET cert=1 WHERE id=?", (ev_id,))
+    con.commit()
+    db.log_custody(con, ev_id, "CERT_DRAFT_GENERATED", actor, out.name)
+    return out
+
+
+def _graph_png(con, path):
+    tx = pd.read_sql_query("SELECT * FROM transactions WHERE payee IS NOT NULL", con)
+    if tx.empty:
+        return None
+    g = nx.DiGraph()
+    for _, r in tx.iterrows():
+        g.add_edge(r["payer"], r["payee"], label=f"Rs {r['amount']:,.0f}" if pd.notna(r["amount"]) else "?")
+    plt.figure(figsize=(8, 4.6))
+    pos = nx.spring_layout(g, seed=3, k=1.2)
+    nx.draw(g, pos, with_labels=True, node_size=1500, node_color="#cfe3ff", font_size=6, arrows=True)
+    nx.draw_networkx_edge_labels(g, pos, nx.get_edge_attributes(g, "label"), font_size=6)
+    plt.savefig(path, dpi=160)
+    plt.close()
+    return path
+
+
+def make_case_package(con, folder, actor, case_name="Case"):
+    out = Path(folder) / "exports" / f"{db.safe_name(case_name)}_case_package.pdf"
+    out.parent.mkdir(exist_ok=True)
+    doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=14 * mm, rightMargin=14 * mm, topMargin=14 * mm)
+    s = [Paragraph(f"SAKSHYA - Case package: {escape(case_name)}", ST["Title"]),
+         Paragraph(f"Generated {db.now()} by {escape(actor)}. Findings are investigative leads for human review, not verdicts. "
+                   "Demo data is synthetic.", ST["BodyText"]), Spacer(1, 6)]
+    score, items = readiness.compute(con)
+    s += [Paragraph(f"Documentation readiness: {score}/100", ST["Heading2"]),
+          _table([["Check", "Points", "Gap"]] + [[i["item"], f"{i['earned']}/{i['max']}", i["gap"]] for i in items],
+                 [85 * mm, 20 * mm, 75 * mm])]
+    ok, bad = db.verify_chain(con)
+    s += [Spacer(1, 6), Paragraph("1. Evidence register", ST["Heading2"]),
+          _table([["ID", "File", "Type", "Owner", "SHA-256", "Sealed"]] +
+                 [[e["id"], e["filename"], e["kind"], e["owner"], e["sha256"], e["added_at"]]
+                  for e in con.execute("SELECT * FROM evidence ORDER BY id")],
+                 [14 * mm, 42 * mm, 12 * mm, 30 * mm, 62 * mm, 22 * mm]),
+          Paragraph(f"Custody chain integrity: {'INTACT' if ok else 'BROKEN at entry ' + str(bad)}", ST["BodyText"])]
+    s += [Paragraph("2. Findings (with reviewer decision)", ST["Heading2"]),
+          _table([["Module", "Finding", "Detail", "Source", "Decision"]] +
+                 [[f["module"], f["title"], f["detail"][:230], db.cite(con, f["evidence_id"], f["location"]),
+                   f["status"] + (f" - {f['note']}" if f["note"] else "")]
+                  for f in con.execute("SELECT * FROM findings ORDER BY id")],
+                 [14 * mm, 38 * mm, 60 * mm, 45 * mm, 25 * mm])]
+    png = _graph_png(con, Path(folder) / "exports" / "money_trail.png")
+    s += [PageBreak(), Paragraph("3. Money trail", ST["Heading2"])]
+    if png:
+        s.append(Image(str(png), width=180 * mm, height=103 * mm))
+    ev_df = replay.events_df(con)
+    s += [Paragraph("4. Unified timeline", ST["Heading2"]),
+          _table([["Time", "Type", "Event", "Source"]] +
+                 [[r["ts"], r["kind"], r["description"], r["source"]] for _, r in ev_df.iterrows()],
+                 [34 * mm, 14 * mm, 86 * mm, 48 * mm])]
+    qs = questions.generate(con)
+    s += [Paragraph("5. Suggested questions (evidence-backed)", ST["Heading2"]),
+          _table([["#", "Question", "Evidence"]] + [[i + 1, q["question"], q["sources"]] for i, q in enumerate(qs)],
+                 [8 * mm, 112 * mm, 62 * mm])]
+    s += [Paragraph("6. Chain of custody log", ST["Heading2"]),
+          _table([["Time", "Evidence", "Action", "Actor", "Entry hash"]] +
+                 [[c["ts"], c["evidence_id"], c["action"], c["actor"], c["entry_hash"][:20]]
+                  for c in con.execute("SELECT * FROM custody ORDER BY id")],
+                 [32 * mm, 18 * mm, 45 * mm, 30 * mm, 57 * mm])]
+    doc.build(s)
+    db.log_custody(con, "CASE", "CASE_PACKAGE_EXPORTED", actor, out.name)
+    return out
+~~~~
+
+**Check:** Tab 11: generate certificates, build the PDF, download it. Tab 9 readiness rises from about 70 to about 85.
+
+---
+
+## Stage 10 - Tests, documents, hand-off
+
+**Timetable slot:** Day 2, 14:30-16:30 (final testing) - freeze code at 16:00
+
+**Goal:** Automatic tests, README with setup steps, credits, one-click launcher.
+
+### File 25: `tests/smoke_test.py`
+
+*Put it at:* `tests/smoke_test.py`  -  *What it does:* Checks every backend module.
+
+~~~~python
+"""Run:  python tests/smoke_test.py   -> seals the known-answer case and checks every module works."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sakshya import (alibi, board, db, engine, evaluate, pipeline, qa, questions, readiness, replay, report, source_view,
+                     timecheck, vault)
+
+con, folder = evaluate._fresh("_test")          # deletes the old test case first (sealed files are read-only)
+assert evaluate.seal_known_case(con, folder, "tester") == 11
+problems = pipeline.run_all(con, "tester")
+assert not problems, problems
+
+assert db.verify_chain(con)[0], "custody chain broken"
+res = vault.verify_all(con, "tester")
+assert all(r["ok"] for r in res)
+txs = con.execute("SELECT COUNT(*) FROM transactions WHERE amount IS NOT NULL AND payee IS NOT NULL").fetchone()[0]
+assert txs == 5, f"expected 5 payments, got {txs}"
+trail = {(r["payer"], r["payee"], int(r["amount"])) for r in con.execute("SELECT * FROM transactions")}
+assert trail == {("suman.v@oksbi", "kaushal.trades@okaxis", 49000), ("ramesh.g@okicici", "anil.ent@oksbi", 75000),
+                 ("neha.k@ybl", "kaushal.trades@okaxis", 120000), ("kaushal.trades@okaxis", "9000011144@ybl", 115000),
+                 ("anil.ent@oksbi", "9000011144@ybl", 70000)}, f"wrong money trail: {trail}"
+shared = engine.shared_identifiers(con)
+print(shared[["type", "identifier", "n_evidence"]].to_string())
+assert "+919000011122" in set(shared["identifier"]), "scammer phone should link chats and call log"
+assert "inspector vikram rathore" in {v.lower() for v in shared["identifier"]}, "alias should link complaints"
+audio = [dict(r) for r in con.execute("SELECT * FROM findings WHERE module='M2'")]
+assert any("edit point" in a["title"] for a in audio), "spliced voice note should be flagged"
+assert not any("edit point" in a["title"] and a["evidence_id"] == "EV-010" for a in audio), "original must not be flagged"
+
+alibi.add_alibi(con, "V Rathore (suspect)", "9000011144", "2026-12-07 12:00:00", "2026-12-07 14:00:00",
+                "Phone was switched off, I was at a hospital")
+conf = alibi.check_alibis(con)
+print(conf[["person", "conflicting_event", "time"]].to_string())
+assert len(conf) >= 1
+
+qs = questions.generate(con)
+print(f"{len(qs)} questions; first: {qs[0]['question'][:120]}")
+assert len(qs) >= 5
+
+ans = qa.answer(con, "kitna paisa transfer karne ko kaha")
+print(ans["mode"], "->", ans["sources"][0]["text"][:90], "|", ans["sources"][0]["cite"])
+ans2 = qa.answer(con, "who received money from Neha Kapoor")
+print(ans2["sources"][0]["text"][:100])
+
+df = replay.events_df(con)
+assert len(df) >= 10 and replay.timeline_figure(df) is not None
+html = board.build_board(con)
+assert "vis-network" in html or "vis" in html and len(html) > 5000
+integ = timecheck.integrity(con)
+assert not (integ["check"] == "conflict").any(), "the known-answer case should have no time clashes"
+ctx = source_view.context(con, "EV-001", "line 8")
+assert ctx["kind"] == "chat" and len(ctx["rows"]) >= 4 and (ctx["rows"][""] == "\u25b6").sum() == 1
+print("readiness before certs:", readiness.compute(con)[0])
+for ev in vault.list_evidence(con):
+    report.make_certificate(con, folder, ev["id"], "tester")
+score, items = readiness.compute(con)
+print("readiness after certs:", score)
+pdf = report.make_case_package(con, folder, "tester", "Demo")
+assert pdf.exists() and pdf.stat().st_size > 5000
+# tamper test: edit a stored file -> must be caught
+p = Path(con.execute("SELECT stored_path FROM evidence WHERE id='EV-001'").fetchone()[0])
+p.chmod(0o644); p.write_text(p.read_text() + "x")
+bad = [r for r in vault.verify_all(con, "tester") if not r["ok"]]
+assert [b["id"] for b in bad] == ["EV-001"], bad
+print("ALL CHECKS PASSED")
+~~~~
+
+### File 26: `tests/eval_test.py`
+
+*Put it at:* `tests/eval_test.py`  -  *What it does:* Checks the known-answer results.
+
+~~~~python
+"""Run:  python tests/eval_test.py  -> runs the known-answer test suite and checks the headline results."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sakshya import evaluate
+
+df, s = evaluate.run_all()
+print(s)
+assert s["audio"] == "3/3", s["audio"]
+assert s["time zone"] == "pass"
+assert s["links"].startswith("8/8"), s["links"]
+assert s["ocr_by_condition"]["clean"] == 100.0, s["ocr_by_condition"]
+assert s["chat"]["fp"] >= 1 and s["chat"]["fn"] >= 1, "the suite must contain a false alarm and a miss"
+print("EVAL TEST PASSED")
+~~~~
+
+### File 27: `tests/app_test.py`
+
+*Put it at:* `tests/app_test.py`  -  *What it does:* Clicks through the whole app without a browser.
+
+~~~~python
+"""Run:  python tests/app_test.py  -> clicks through the Streamlit app without a browser."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from streamlit.testing.v1 import AppTest
+
+from sakshya import db, evaluate
+
+
+def check(what):
+    """Look for errors after EVERY click: the next click would hide them."""
+    assert not at.exception, (what, [e.value for e in at.exception])
+    assert not at.get("help_info"), f"{what}: Streamlit's own help text is printed on the page"
+
+
+con, folder = evaluate._fresh("apptest")        # deletes the old test case first (sealed files are read-only)
+evaluate.seal_known_case(con, folder, "tester")  # seal the 11 known-answer files
+con.close()
+at = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=180).run()
+at.text_input(key="case_name").set_value("apptest").run()
+for key in ["analyse_all", "verify", "run_enf", "run_chat", "run_ocr", "save_tx", "rebuild", "save_review", "qa_ask",
+            "check_alibi", "gen_q", "save_clocks", "make_certs", "make_pkg", "run_eval", "run_eval"]:
+    at.button(key=key).click().run()
+    check(key)
+con, _ = db.open_case("apptest")
+for (fid,) in con.execute("SELECT id FROM findings ORDER BY id").fetchall():      # the original record behind every finding must open
+    at.selectbox(key="src_pick").set_value(fid).run()
+    check(f"original record of finding {fid}")
+assert len(at.tabs) == 12, len(at.tabs)
+print("app ran clean; tabs:", len(at.tabs), "| metrics:",
+      [(m.label, m.value) for m in at.metric if m.label.startswith(("Chat", "OCR", "Audio"))])
+~~~~
+
+### File 28: `README.md`
+
+*Put it at:* `README.md`  -  *What it does:* Setup + run + limitations (the organisers want clear setup steps).
+
+~~~~markdown
+# SAKSHYA - offline AI workbench for digital evidence
+
+**Team SAKSHYA - Dayalbagh Educational Institute - Surakshit Bharat Innovation Challenge**
+User: a cyber-crime investigator or evidence reviewer. SAKSHYA gives *leads* that a human verifies; it never decides guilt.
+Everything runs on one laptop, offline. All demo data is **synthetic**.
+
+## Run it (Windows; Mac/Linux: use `source venv/bin/activate`)
+```
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+python make_demo_data.py        # fake case: chats, UPI screenshots, call log, audio
+python make_test_suite.py       # labelled test files with known answers
+streamlit run app.py            # opens http://localhost:8501
+```
+You also need **Tesseract OCR** installed (reads text from screenshots). On Windows the app finds it in `C:\Program Files\Tesseract-OCR` by itself.
+Optional: ffmpeg (only for .m4a and other rare audio formats), Ollama (local LLM).
+
+- PowerShell says "running scripts is disabled"? Use the Command Prompt, or double-click `run_app.bat`.
+- Start again with an empty app: close it, then run `rmdir /s /q data` in the Command Prompt. This deletes every case.
+
+## Try it in 2 minutes
+1. Type a case name in the sidebar. In tab 1, upload the files from `demo_data/` (or a test-case folder), fill in whose evidence they are, and click **Seal evidence**. Then click **Analyse everything** in the sidebar.
+2. Tabs: 1 Vault, 3 Chats, 4 UPI, 5 Links, 10 Board, 6 Ask, 8 Replay, 12 Test results, 11 Export.
+
+## Check that it works
+```
+python tests/smoke_test.py      # ends with ALL CHECKS PASSED
+python tests/eval_test.py       # known-answer tests: EVAL TEST PASSED
+python tests/app_test.py        # clicks through the app without a browser
+```
+
+## What is where
+| Folder / file | Role |
+|---|---|
+| `app.py` | FRONTEND (Streamlit): 12 tabs |
+| `sakshya/*.py` | BACKEND: vault, chat, OCR, audio, links, Q&A, timeline, tests, report |
+| `data/<case>/` | created at run time: SQLite database + sealed read-only evidence copies |
+| `demo_data/`, `demo_data/test_suite/` | synthetic inputs and labelled test inputs (`truth.json` = answer key) |
+| `.streamlit/config.toml` | keeps the app private to this laptop and offline (no usage statistics) |
+| `CREDITS.md` | libraries, tools and starter code we used |
+
+## Known limitations (measured on our small synthetic suite - see tab 12)
+- Chat flagging is a Hinglish keyword rulebook: it misses soft payment demands and Devanagari script, and raises false alarms on genuine warnings and bank alerts.
+- OCR fails on heavily blurred or tiny screenshots. Payments are logged as `PAYMENT_READ_BY_OCR` until a person checks them in tab 4 (`PAYMENT_CONFIRMED`).
+- Save forwarded screenshots as .png, or choose the type `upi` when sealing: .jpg files are treated as photos, and photos are stored but not analysed.
+- Text in Hindi script shows as empty boxes in the PDF.
+- Audio (ENF) check only works when the recording contains mains hum; otherwise it says "inconclusive".
+- Section 63 BSA certificates are DRAFTS for a legal expert to validate.
+~~~~
+
+### File 29: `CREDITS.md`
+
+*Put it at:* `CREDITS.md`  -  *What it does:* What you used and what you built (fill in the 'Starter code' line honestly).
+
+~~~~markdown
+# Credits - what we used and what we built
+
+## What our team built (written for this challenge)
+All code in `app.py`, `sakshya/`, `tests/`, `make_demo_data.py`, `make_test_suite.py`: evidence vault with hash-chained custody log,
+Hinglish chat rulebook, UPI-screenshot parser, ENF (mains-hum) audio check, cross-evidence link engine, cited Q&A,
+time-zone alignment and integrity checks, alibi check, question templates, readiness score, report/certificate generator, test harness.
+
+## Libraries and tools (not written by us)
+Python standard library (sqlite3, hashlib) - Streamlit (web UI) - pandas, NumPy, SciPy, soundfile (data and audio maths) -
+scikit-learn (TF-IDF search) - Tesseract OCR with pytesseract and Pillow (text from images) - networkx, pyvis (evidence board) -
+Plotly, matplotlib (charts) - reportlab (PDF) - requests.
+Optional: Ollama with a local model (only phrases already-retrieved evidence; answers are fact-checked) and ffmpeg (audio conversion).
+Please see each project's own licence.
+
+## Data
+No real case data. All chats, screenshots, call logs and audio are synthetic and generated by our scripts
+(`make_demo_data.py`, `make_test_suite.py`). Names, numbers and UPI IDs are invented.
+
+## Starter code
+FILL IN HONESTLY BEFORE SUBMITTING: say whether any code was prepared before 22 Dec 09:00 and what you wrote during the event.
+
+## External services
+None. Nothing is uploaded anywhere.
+~~~~
+
+### File 30: `run_app.bat`
+
+*Put it at:* `run_app.bat`  -  *What it does:* Double-click launcher for Windows.
+
+~~~~text
+@echo off
+call venv\Scripts\activate
+streamlit run app.py
+~~~~
+
+**Check:** python tests/smoke_test.py -> ALL CHECKS PASSED;  python tests/eval_test.py -> EVAL TEST PASSED;  python tests/app_test.py -> 'app ran clean; tabs: 12'.# SAKSHYA CODE BOOK (CVS Version) - every file, in build order
 
 Team SAKSHYA - Surakshit Bharat Innovation Challenge, finale 22-23 Dec 2026.
 This is the **complete, tested code** of the project (CVS Version, 19 Dec 2026: v2 plus all fixes, no demo loader, no example values, Clear all stored data in the sidebar). Each stage lists the files to create, **where to put them**, the code, and a check.
