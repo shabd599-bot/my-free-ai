@@ -44,11 +44,12 @@ DEFAULT_STATE = {
     "cert_generated": False,
     "ncrp_generated": False,
     "dossier_generated": False,
-    "tamper_demo": False,
+    "tamper_audit_mode": False,
     "soft_tint": False,
     "test_results": None,
     "two_step_verified": False,
     "verified_officer": "",
+    "simulated_frozen_accts": [],
 }
 
 for k, v in DEFAULT_STATE.items():
@@ -217,7 +218,7 @@ def log_custody(actor: str, action: str, obj_id: str, details: str):
 
 
 def verify_chain():
-    if st.session_state.get("tamper_demo", False):
+    if st.session_state.get("tamper_audit_mode", False):
         return False, "TAMPER DETECTED at Block #2: Hash mismatch (Simulated Audit)"
     prev = "GENESIS"
     for idx, r in enumerate(st.session_state.get("log", [])):
@@ -434,7 +435,7 @@ def analyze_wav_audio(wav_bytes: bytes):
         return fallback_env, 4.5, 76
 
 
-def load_synthetic_demo():
+def load_syndicate_case_file():
     keep_tint = st.session_state.get("soft_tint", False)
     keep_2fa = st.session_state.get("two_step_verified", False)
     keep_officer = st.session_state.get("verified_officer", "")
@@ -525,6 +526,117 @@ def compute_case_metrics(vault_items, entity_items, payment_items, bank_hops, ch
     }
 
 
+def compute_syndicate_graph(entity_items, bank_hops):
+    """Compute choke-point scores and linked cases for entities and accounts."""
+    node_stats = {}
+
+    def touch(node_id: str, node_type: str, source_ref: str, flow_inr: int = 0):
+        st_rec = node_stats.setdefault(
+            node_id,
+            {
+                "node": node_id,
+                "type": node_type,
+                "cases": set(),
+                "mentions": 0,
+                "flow_inr": 0,
+                "choke_score": 0,
+            },
+        )
+        st_rec["cases"].add(source_ref)
+        st_rec["mentions"] += 1
+        st_rec["flow_inr"] += max(0, int(flow_inr))
+
+    for e in entity_items:
+        val = str(e.get("value", "")).strip()
+        if val:
+            touch(val, e.get("type", "Entity"), e.get("source_id", "EV-000"), 0)
+
+    for h in bank_hops:
+        amt = int(h.get("amount_inr", 0))
+        layer = h.get("layer", "Hop")
+        if h.get("from_acct"):
+            touch(h["from_acct"], f"Source ({layer})", layer, amt)
+        if h.get("to_acct"):
+            touch(h["to_acct"], f"Target ({layer})", layer, amt)
+
+    rows = []
+    for rec in node_stats.values():
+        case_spread = len(rec["cases"])
+        score = min(100, case_spread * 25 + rec["mentions"] * 10 + (rec["flow_inr"] // 25000) * 5)
+        rows.append(
+            {
+                "node": rec["node"],
+                "type": rec["type"],
+                "linked_sources": ", ".join(sorted(rec["cases"])),
+                "source_count": case_spread,
+                "flow_inr": rec["flow_inr"],
+                "choke_score": score,
+            }
+        )
+
+    rows.sort(key=lambda x: (-x["choke_score"], -x["flow_inr"], x["node"]))
+    return rows
+
+
+def audit_bsa_sec63(vault_items, chain_ok, two_step_ok):
+    """Compute BSA Section 63 admissibility readiness and missing items per vault record."""
+    audit_rows = []
+    for item in vault_items:
+        gaps = []
+        if not item.get("sha256") or len(str(item.get("sha256"))) != 64:
+            gaps.append("Missing 64-char SHA-256 hash")
+        if not item.get("event_ts") or str(item.get("event_ts")).upper() == "MISSING":
+            gaps.append("Missing event timestamp")
+        if not item.get("clock_tz"):
+            gaps.append("Missing clock timezone")
+        if not item.get("by"):
+            gaps.append("Missing custodian/officer ID")
+        if not chain_ok:
+            gaps.append("Custody chain hash mismatch")
+        if not two_step_ok:
+            gaps.append("Officer 2FA verification pending")
+
+        score = max(0, 100 - len(gaps) * 20)
+        audit_rows.append(
+            {
+                "evidence_id": item.get("evidence_id", "EV-???"),
+                "source": item.get("source", "Unknown"),
+                "hash_prefix": item.get("short_hash", "#-------"),
+                "readiness_pct": score,
+                "status": "Court-Ready" if not gaps else f"Action Needed ({len(gaps)})",
+                "gaps": "; ".join(gaps) if gaps else "Part A hash & metadata intact",
+            }
+        )
+    return audit_rows
+
+
+def compute_freeze_simulation(bank_hops, frozen_accounts):
+    """Compute baseline vs simulated secured/unsecured amounts when extra accounts are frozen."""
+    frozen_set = set(frozen_accounts or [])
+    total_inr = sum(int(h.get("amount_inr", 0)) for h in bank_hops)
+    baseline_secured = 0
+    simulated_secured = 0
+
+    for h in bank_hops:
+        amt = int(h.get("amount_inr", 0))
+        already_secured = any(tag in str(h.get("status", "")).lower() for tag in ("lien", "frozen", "hold"))
+        if already_secured:
+            baseline_secured += amt
+            simulated_secured += amt
+        elif h.get("from_acct") in frozen_set or h.get("to_acct") in frozen_set:
+            simulated_secured += amt
+
+    incremental_saved = max(0, simulated_secured - baseline_secured)
+    remaining_unsecured = max(0, total_inr - simulated_secured)
+    return {
+        "total_inr": total_inr,
+        "baseline_secured": baseline_secured,
+        "simulated_secured": simulated_secured,
+        "incremental_saved": incremental_saved,
+        "remaining_unsecured": remaining_unsecured,
+    }
+
+
 def run_diagnostics():
     checks = []
     h1 = sha256_str("SAKSHYA-TEST")
@@ -548,7 +660,7 @@ with st.sidebar:
     st.caption("Digital Forensics • BNS 2023 • NCRP 1930")
 
     if st.button("✨ Load Syndicate Case File", use_container_width=True, type="primary"):
-        load_synthetic_demo()
+        load_syndicate_case_file()
         st.rerun()
 
     if st.button("Reset Case Workspace", use_container_width=True):
@@ -583,8 +695,8 @@ with st.sidebar:
         st.session_state["soft_tint"] = tint_toggle
         st.rerun()
 
-    st.session_state["tamper_demo"] = st.checkbox(
-        "Simulate Hash Tampering", value=st.session_state.get("tamper_demo", False)
+    st.session_state["tamper_audit_mode"] = st.checkbox(
+        "Simulate Hash Tampering", value=st.session_state.get("tamper_audit_mode", False)
     )
     is_valid, status_msg = verify_chain()
     if is_valid:
@@ -619,9 +731,19 @@ bank_hops = st.session_state.get("bank_hops", [])
 chain_ok, chain_msg = verify_chain()
 two_step_ok = st.session_state.get("two_step_verified", False)
 
+for e in entity_items:
+    if "provider_intel" not in e:
+        e["provider_intel"] = decode_upi_bank(e.get("value", "")) if e.get("type") == "UPI ID" else "Identified Entity"
+    if "victim" not in e:
+        e["victim"] = e.get("source_id", "UNKNOWN")
+    if "line_no" not in e:
+        e["line_no"] = 1
+
 metrics = compute_case_metrics(
     vault_items, entity_items, payment_items, bank_hops, chain_ok, two_step_ok
 )
+syndicate_rows = compute_syndicate_graph(entity_items, bank_hops)
+bsa_audit_rows = audit_bsa_sec63(vault_items, chain_ok, two_step_ok)
 total_amt = metrics["flagged_inr"]
 
 case_state_label = "ACTIVE SYNDICATE DOCKET" if vault_items else "STANDBY // AWAITING INTAKE"
@@ -640,433 +762,50 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+top_choke = syndicate_rows[0]["node"] if syndicate_rows else "None yet"
 if vault_items or bank_hops:
     shared_txt = ", ".join(metrics["cross_linked_items"]) if metrics["cross_linked_items"] else "None yet"
     st.markdown(
-        f"""<div class="ai-signal-bar"><span class="chip-pill">AI CORRELATION ENGINE</span> <strong>Cross-Case Pivots:</strong> {shared_txt} &nbsp;|&nbsp; <strong>Unsecured / Active Trail:</strong> ₹{metrics['unsecured_inr']:,.0f}</div>""",
+        f"""<div class="ai-signal-bar"><span class="chip-pill">AI CORRELATION ENGINE</span> <strong>Cross-Case Pivots:</strong> {shared_txt} &nbsp;|&nbsp; <strong>Top Choke Point:</strong> {top_choke} &nbsp;|&nbsp; <strong>Unsecured / Active Trail:</strong> ₹{metrics['unsecured_inr']:,.0f}</div>""",
         unsafe_allow_html=True,
     )
 
-for e in entity_items:
-    if "provider_intel" not in e:
-        e["provider_intel"] = decode_upi_bank(e.get("value", "")) if e.get("type") == "UPI ID" else "Identified Entity"
-    if "victim" not in e:
-        e["victim"] = e.get("source_id", "Complainant")
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Flagged Trail (INR)", f"₹{total_amt:,.0f}")
+m2.metric("Secured / Liened", f"₹{metrics['secured_inr']:,.0f}")
+m3.metric("Cross-Case Pivots", str(metrics["cross_linked_count"]))
+m4.metric("Sealed Evidence", str(len(vault_items)))
 
-total_ev = len(vault_items)
-total_ent = len(entity_items)
-unique_banks = len({h.get("bank", "") for h in bank_hops if h.get("bank")}) or len(
-    {e.get("value", "") for e in entity_items if e.get("type") in ("UPI ID", "Crypto Wallet")}
-)
+if syndicate_rows:
+    st.subheader("Syndicate Choke-Point & Cross-Case Links")
+    st.dataframe(pd.DataFrame(syndicate_rows), use_container_width=True, hide_index=True)
 
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Sealed Evidence", total_ev)
-c2.metric("Extracted Entities", total_ent, delta=f"{metrics['cross_linked_count']} cross-linked")
-c3.metric("Downstream Banks / Nodes", unique_banks)
-c4.metric(
-    "Flagged Fraud Value",
-    f"₹{total_amt:,.0f}",
-    delta=f"₹{metrics['secured_inr']:,.0f} lien/hold" if metrics["hop_inr"] else None,
-)
+if bsa_audit_rows:
+    st.subheader("BSA Section 63 Admissibility Audit")
+    st.dataframe(pd.DataFrame(bsa_audit_rows), use_container_width=True, hide_index=True)
 
-st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
-
-tab1, tab2, tab3, tab4, tab5 = st.tabs(
-    [
-        "🧭 Case Co-Pilot & Stall Scripts",
-        "📥 Evidence Vault & Inspector",
-        "🎙️ Scam Triage & Audio Lab",
-        "💸 Multi-Bank Dispersion & Map",
-        "📦 Chain of Custody & Dossier",
-    ]
-)
-
-with tab1:
-    col_chat, col_tactical = st.columns([1.45, 1])
-    with col_chat:
-        st.markdown("#### Case Co-Pilot & Fund Trail Queries")
-        if not vault_items:
-            st.info("Load **✨ Load Syndicate Case File** in the sidebar or seal new evidence in **Evidence Vault & Inspector**.")
-        else:
-            q_cols = st.columns(3)
-            quick_q = None
-            if q_cols[0].button("🏦 Money Split Summary", use_container_width=True):
-                quick_q = "Summarize how the stolen funds were distributed across different banks (Layer 1, Layer 2, and Layer 3) and which accounts are frozen vs active."
-            if q_cols[1].button("🔗 Cross-Case Links", use_container_width=True):
-                quick_q = "Which UPI ID, bank handle, and phone number link multiple complaints together?"
-            if q_cols[2].button("⚖️ Defense & BSA Sec. 63", use_container_width=True):
-                quick_q = "List the top 4 defense challenges against our digital evidence and provide SHA-256 / BSA Section 63 responses."
-
-            for item in st.session_state.get("qa_history", []):
-                with st.chat_message("user"):
-                    st.write(item.get("q", ""))
-                with st.chat_message("assistant"):
-                    st.markdown(item.get("a", ""))
-
-            typed_prompt = st.chat_input("Ask about evidence IDs, UTRs, IFSC codes, or linked accounts...")
-            prompt = quick_q or typed_prompt
-
-            if prompt:
-                with st.chat_message("user"):
-                    st.write(prompt)
-
-                context_blob = "\n\n".join(
-                    [f"[{v.get('evidence_id', '')} - {v.get('source', '')} | Victim: {v.get('by', '')}]\n{v.get('text', '')}" for v in vault_items]
-                )
-                hops_blob = "\n".join(
-                    [f"- {h.get('layer')}: {h.get('from_acct')} -> {h.get('to_acct')} ({h.get('bank')}, IFSC: {h.get('ifsc')}) | ₹{h.get('amount_inr'):,} | Status: {h.get('status')}" for h in bank_hops]
-                )
-                if groq_api_key and Groq is not None:
-                    try:
-                        client = Groq(api_key=groq_api_key)
-                        resp = client.chat.completions.create(
-                            model="llama-3.3-70b-versatile",
-                            messages=[
-                                {
-                                    "role": "system",
-                                    "content": "You are a cyber forensics analyst assistant. Cite Evidence IDs (e.g., EV-001), bank IFSC codes, and UTR numbers accurately.",
-                                },
-                                {
-                                    "role": "user",
-                                    "content": f"Evidence Vault:\n{context_blob}\n\nMulti-Bank Dispersion Trail:\n{hops_blob}\n\nQuestion: {prompt}",
-                                },
-                            ],
-                        )
-                        answer = resp.choices[0].message.content
-                    except Exception as exc:
-                        answer = f"Groq API error: {exc}"
-                else:
-                    bank_summary = (
-                        ", ".join(sorted({f"{h.get('bank')} (₹{h.get('amount_inr'):,})" for h in bank_hops}))
-                        if bank_hops
-                        else "No bank trail loaded"
-                    )
-                    answer = (
-                        "**Case & Multi-Bank Trail Brief** *(Add a Groq API key in the sidebar for LLM responses)*\n\n"
-                        f"- **Sealed Records:** {len(vault_items)} items hashed with SHA-256\n"
-                        f"- **Flagged Amount:** ₹{total_amt:,.2f} (Lien/Hold: ₹{metrics['secured_inr']:,.2f})\n"
-                        f"- **Bank / Exit Breakdown:** {bank_summary}"
-                    )
-
-                with st.chat_message("assistant"):
-                    st.markdown(answer)
-
-                st.session_state.setdefault("qa_history", []).append({"q": prompt, "a": answer})
-
-    with col_tactical:
-        st.markdown("#### Counter-Scam Stall & Honeypot Drafts")
-        scam_scenario = st.selectbox(
-            "Scam Script Type",
-            [
-                "Digital Arrest / CBI Warrant",
-                "FedEx / Customs Illegal Parcel",
-                "Electricity Bill / KYC Disconnection",
-            ],
-        )
-        stall_goal = st.selectbox(
-            "Response Goal",
-            ["Request Alternate UPI / Bank IFSC", "Keep Line Open for Trace", "Ask for Case Reference"],
-        )
-        if st.button("Draft Stall Response", use_container_width=True):
-            if stall_goal == "Request Alternate UPI / Bank IFSC":
-                draft = (
-                    "Sir, my primary UPI app is showing a daily beneficiary limit error for this amount. "
-                    "Can you share an alternate UPI ID or a bank account number with IFSC code so I can split the transfer immediately?"
-                )
-            elif stall_goal == "Keep Line Open for Trace":
-                draft = (
-                    "Ji sir, I am inside my room and not telling anyone. The network is fluctuating—please stay connected on this line "
-                    "while I verify the reference number on my secondary screen."
-                )
-            else:
-                draft = (
-                    "Sir, before I initiate payment, please read out the official case docket number and the supervising officer's "
-                    "badge ID so I can note it accurately for the compliance log."
-                )
-            st.markdown(
-                f'<div class="bait-card"><span class="chip-pill">{scam_scenario}</span><br><br>{draft}</div>',
-                unsafe_allow_html=True,
-            )
-
-        st.markdown("#### IFSC Prefix Decoder")
-        ifsc_query = st.text_input("Enter IFSC Code", placeholder="e.g., UTIB000124")
-        if ifsc_query:
-            st.info(f"Matched Institution: **{decode_ifsc_bank(ifsc_query)}**")
-
-with tab2:
-    col_in, col_view = st.columns([1.05, 1.35])
-    with col_in:
-        st.markdown("#### Seal New Digital Evidence")
-        uploaded_file = st.file_uploader("Upload Chat / Log File (.txt, .csv, .json)", type=["txt", "csv", "json"])
-        pre_text = ""
-        if uploaded_file is not None:
-            try:
-                pre_text = uploaded_file.getvalue().decode("utf-8", errors="replace")
-            except Exception:
-                pre_text = ""
-
-        with st.form("seal_evidence_form", clear_on_submit=True):
-            source_name = st.text_input("Evidence Source / Channel", placeholder="e.g., WhatsApp Chat Export / Call Log")
-            custodian_name = st.text_input("Complainant / Investigating Officer", placeholder="e.g., VICTIM-ARJUN / SI-MEENA")
-            clock_tz = st.selectbox("Source Clock Zone", ["IST (UTC+05:30)", "UTC", "Local Device Clock"])
-            event_ts = st.text_input("Observed Event Timestamp (Optional)", placeholder="e.g., 2026-12-18 14:20:00")
-            raw_evidence = st.text_area(
-                "Raw Evidence Content",
-                value=pre_text,
-                height=180,
-                placeholder="Paste chat messages, SMS logs, UPI handles, or wallet addresses...",
-            )
-            submitted = st.form_submit_button("🔒 Compute SHA-256 & Seal", type="primary", use_container_width=True)
-
-        if submitted:
-            if not raw_evidence.strip():
-                st.warning("Please enter or upload evidence text before sealing.")
-            else:
-                sealed = seal_evidence(
-                    source=source_name.strip() or (uploaded_file.name if uploaded_file else "Manual Intake"),
-                    custodian=custodian_name,
-                    text=raw_evidence,
-                    clock_tz=clock_tz,
-                    event_ts=event_ts.strip(),
-                )
-                st.success(f"Sealed **{sealed['evidence_id']}** (`{sealed['short_hash']}`) and extracted entities.")
-                st.rerun()
-
-    with col_view:
-        st.markdown("#### Sealed Evidence Vault & Line Inspector")
-        if not vault_items:
-            st.info("No evidence sealed yet.")
-        else:
-            ev_ids = [v["evidence_id"] for v in vault_items]
-            selected_ev_id = st.selectbox("Select Sealed Artifact", ev_ids)
-            selected_ev = next((v for v in vault_items if v["evidence_id"] == selected_ev_id), None)
-
-            if selected_ev:
-                st.caption(
-                    f"**Source:** {selected_ev['source']} • **Custodian:** {selected_ev['by']} • "
-                    f"**Sealed:** {selected_ev['time']} • **SHA-256:** `{selected_ev['sha256']}`"
-                )
-                lines = selected_ev["text"].splitlines() or [""]
-                flagged_line = st.slider("Highlight Line Number", min_value=1, max_value=len(lines), value=1)
-                rendered_lines = []
-                for idx, ln in enumerate(lines, start=1):
-                    safe_ln = ln.replace("<", "&lt;").replace(">", "&gt;")
-                    if idx == flagged_line:
-                        rendered_lines.append(f'<div class="highlight-line">L{idx:02d}: {safe_ln}</div>')
-                    else:
-                        rendered_lines.append(f"<div>L{idx:02d}: {safe_ln}</div>")
-                st.markdown(f'<div class="source-line-box">{"".join(rendered_lines)}</div>', unsafe_allow_html=True)
-
-                note_key = f"{selected_ev_id}_L{flagged_line}"
-                existing_note = st.session_state.get("reviews", {}).get(note_key, "")
-                analyst_note = st.text_input(f"Investigator Note for Line {flagged_line}", value=existing_note)
-                if st.button("Save Line Annotation"):
-                    st.session_state.setdefault("reviews", {})[note_key] = analyst_note
-                    log_custody("OFFICER", "ANNOTATE_LINE", selected_ev_id, f"Line {flagged_line}: {analyst_note[:40]}")
-                    st.success("Annotation saved to custody log.")
-
-            st.markdown("##### Extracted Entities")
-            if entity_items:
-                st.dataframe(pd.DataFrame(entity_items), use_container_width=True, hide_index=True)
-
-with tab3:
-    col_txt, col_aud = st.columns([1.2, 1])
-    with col_txt:
-        st.markdown("#### Multilingual Scam & BNS / IT Act Triage")
-        default_triage_text = "\n\n".join(v["text"] for v in vault_items) if vault_items else (
-            "Inspector Vikram Rathore: CBI Digital Arrest warrant issued. Turant Rs 50000 transfer karo kaushal.trades@okaxis par."
-        )
-        triage_input = st.text_area("Text to Screen (English / Hinglish / Hindi)", value=default_triage_text, height=180)
-        if st.button("Run Scam & Legal Mapping", type="primary"):
-            hits = analyze_scam_text(triage_input)
-            if hits:
-                st.dataframe(pd.DataFrame(hits), use_container_width=True, hide_index=True)
-            else:
-                st.info("No high-risk scam keywords matched in the provided text.")
-
-    with col_aud:
-        st.markdown("#### Voice Call / Voicemail Waveform Lab")
-        wav_file = st.file_uploader("Upload WAV Audio Clip (.wav)", type=["wav"])
-        if wav_file is not None:
-            env, dur, ai_prob = analyze_wav_audio(wav_file.getvalue())
-            m1, m2 = st.columns(2)
-            m1.metric("Clip Duration", f"{dur}s")
-            m2.metric("Synthetic / Clone Indicator", f"{ai_prob}%")
-            if go is not None:
-                fig = go.Figure()
-                fig.add_trace(go.Scatter(y=env, mode="lines", name="Amplitude Envelope", line=dict(color="#155E63")))
-                fig.update_layout(height=240, margin=dict(l=10, r=10, t=20, b=10))
-                st.plotly_chart(fig, use_container_width=True)
-            else:
-                st.line_chart(env)
-        else:
-            st.info("Upload a `.wav` recording to inspect amplitude dynamics and synthetic voice heuristics.")
-
-with tab4:
-    st.markdown("#### Multi-Bank Fund Dispersion (Layer 1 → Layer 3)")
-    with st.expander("➕ Record New Bank / Mule Transfer Hop"):
-        with st.form("add_hop_form", clear_on_submit=True):
-            h_col1, h_col2, h_col3 = st.columns(3)
-            layer = h_col1.selectbox("Laundering Layer", ["Layer 1 (Initial Mule)", "Layer 2 (Split Hop)", "Layer 3 (Exit / Cashout)"])
-            from_acct = h_col2.text_input("Source Account / Entity", placeholder="e.g., Axis Mule #9182")
-            to_acct = h_col3.text_input("Destination Account / Wallet", placeholder="e.g., HDFC Shell #7731")
-
-            h_col4, h_col5, h_col6 = st.columns(3)
-            ifsc_val = h_col4.text_input("IFSC Code", placeholder="e.g., HDFC000412")
-            amt_val = h_col5.number_input("Amount (INR)", min_value=0, step=1000, value=25000)
-            utr_val = h_col6.text_input("UTR / Transaction Ref", placeholder="e.g., UTR43522099110")
-
-            status_val = st.selectbox("Action Status", ["Lien Marked", "Frozen (Hold)", "Active / Tracing", "Flagged to FIU-IND", "CCTV Requested"])
-            if st.form_submit_button("Add Dispersion Hop", type="primary"):
-                bank_name = decode_ifsc_bank(ifsc_val)
-                st.session_state.setdefault("bank_hops", []).append(
-                    {
-                        "layer": layer,
-                        "from_acct": from_acct.strip() or "Unknown Source",
-                        "to_acct": to_acct.strip() or "Unknown Destination",
-                        "bank": bank_name,
-                        "ifsc": ifsc_val.strip().upper() or "N/A",
-                        "amount_inr": int(amt_val),
-                        "utr": utr_val.strip() or "PENDING",
-                        "status": status_val,
-                    }
-                )
-                log_custody("OFFICER", "ADD_BANK_HOP", utr_val.strip() or "HOP", f"{bank_name} ₹{int(amt_val):,}")
-                st.rerun()
-
-    if bank_hops:
-        df_hops = pd.DataFrame(bank_hops)
-        st.dataframe(df_hops, use_container_width=True, hide_index=True)
-
-        if px is not None:
-            g_col1, g_col2 = st.columns(2)
-            with g_col1:
-                fig_bar = px.bar(
-                    df_hops,
-                    x="bank",
-                    y="amount_inr",
-                    color="layer",
-                    title="Amount Traced by Bank / Exit Channel (INR)",
-                    color_discrete_sequence=["#155E63", "#B85021", "#5E3A6E"],
-                )
-                st.plotly_chart(fig_bar, use_container_width=True)
-
-            with g_col2:
-                geo_rows = []
-                for e in entity_items:
-                    if e.get("type") == "UPI ID":
-                        hub_name, lat, lon = decode_upi_geo(e.get("value", ""))
-                        geo_rows.append({"hub": hub_name, "upi": e.get("value"), "lat": lat, "lon": lon})
-                if geo_rows:
-                    df_geo = pd.DataFrame(geo_rows)
-                    if hasattr(px, "scatter_map"):
-                        fig_map = px.scatter_map(
-                            df_geo,
-                            lat="lat",
-                            lon="lon",
-                            hover_name="hub",
-                            hover_data=["upi"],
-                            zoom=4,
-                            height=380,
-                            title="UPI PSP Nodal Hub Geolocation",
-                        )
-                        fig_map.update_layout(map_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
-                        st.plotly_chart(fig_map, use_container_width=True)
-                    elif hasattr(px, "scatter_mapbox"):
-                        fig_map = px.scatter_mapbox(
-                            df_geo,
-                            lat="lat",
-                            lon="lon",
-                            hover_name="hub",
-                            hover_data=["upi"],
-                            zoom=4,
-                            height=380,
-                            title="UPI PSP Nodal Hub Geolocation",
-                        )
-                        fig_map.update_layout(mapbox_style="open-street-map", margin=dict(l=0, r=0, t=35, b=0))
-                        st.plotly_chart(fig_map, use_container_width=True)
-                    else:
-                        st.dataframe(df_geo, use_container_width=True, hide_index=True)
-    else:
-        st.info("No bank dispersion hops recorded yet. Load the syndicate case file or add a transfer hop above.")
-
-with tab5:
-    st.markdown("#### Cryptographic Chain of Custody & Case Export")
-    ok_chain, chain_detail = verify_chain()
-    if ok_chain:
-        st.success(f"🟢 {chain_detail}")
-    else:
-        st.error(f"🔴 {chain_detail}")
-
-    cust_col1, cust_col2 = st.columns([1.15, 1])
-
-    with cust_col1:
-        st.markdown("##### Record Custody Handoff / Verification")
-        with st.form("custody_handoff_form", clear_on_submit=True):
-            h_actor = st.text_input(
-                "Receiving Officer / Forensic Lab ID",
-                value=st.session_state.get("verified_officer", ""),
-                placeholder="e.g., FSL-AGRA-02 or SI-MEENA",
-            )
-            h_ev_id = st.selectbox(
-                "Target Evidence / Docket ID",
-                ["CASE-DOCKET"] + [v["evidence_id"] for v in vault_items],
-            )
-            h_action = st.selectbox(
-                "Custody Action",
-                ["CUSTODY_HANDOFF", "FORENSIC_IMAGE_CHECK", "BSA_SEC63_PREP", "COURT_SUBMISSION"],
-            )
-            h_remarks = st.text_input("Seal / Transfer Remarks", placeholder="e.g., Hash verified prior to FSL transfer")
-            if st.form_submit_button("Append Custody Block", type="primary", use_container_width=True):
-                actor_clean = h_actor.strip() or "OFFICER-01"
-                detail_clean = h_remarks.strip() or f"{h_action} recorded"
-                log_custody(actor_clean, h_action, h_ev_id, detail_clean)
-                st.success(f"Appended `{h_action}` block for `{h_ev_id}`.")
-                st.rerun()
-
-    with cust_col2:
-        st.markdown("##### BSA Section 63 & NCRP Readiness")
-        st.write(f"- **Chain Integrity:** {'Passed' if ok_chain else 'Alert'}")
-        st.write(f"- **Two-Step Officer Auth:** {'Verified (' + st.session_state.get('verified_officer', '') + ')' if two_step_ok else 'Pending'}")
-        st.write(f"- **Sealed Evidence Count:** {len(vault_items)} artifacts")
-        st.write(f"- **Secured / Lien Amount:** ₹{metrics['secured_inr']:,.0f} of ₹{metrics['hop_inr']:,.0f}")
-
-    if st.session_state.get("log"):
-        st.markdown("##### Hash-Chained Custody Ledger")
-        flat_log = [
-            {
-                "block": idx + 1,
-                "time": r.get("event", {}).get("time", ""),
-                "actor": r.get("event", {}).get("actor", ""),
-                "action": r.get("event", {}).get("action", ""),
-                "id": r.get("event", {}).get("id", ""),
-                "details": r.get("event", {}).get("details", ""),
-                "prev_prefix": str(r.get("prev_hash", ""))[:12],
-                "hash_prefix": str(r.get("hash", ""))[:12],
-            }
-            for idx, r in enumerate(st.session_state["log"])
-            if "event" in r
-        ]
-        st.dataframe(pd.DataFrame(flat_log), use_container_width=True, hide_index=True)
-
-    if st.session_state.get("timeline"):
-        st.markdown("##### Evidence Intake & Clock Audit")
-        st.dataframe(pd.DataFrame(st.session_state["timeline"]), use_container_width=True, hide_index=True)
-
-    dossier_payload = {
-        "generated_at_ist": now_ist(),
-        "chain_status": chain_detail,
-        "two_step_verified_by": st.session_state.get("verified_officer") if two_step_ok else None,
-        "computed_metrics": metrics,
-        "sealed_evidence": vault_items,
-        "extracted_entities": entity_items,
-        "bank_hops": bank_hops,
-        "custody_log": st.session_state.get("log", []),
-    }
-    st.download_button(
-        "⬇️ Download Forensic Case Dossier (JSON)",
-        data=json.dumps(dossier_payload, indent=2, ensure_ascii=False),
-        file_name=f"sakshya_dossier_{datetime.now(IST).strftime('%Y%m%d_%H%M')}.json",
-        mime="application/json",
-        type="primary",
+if bank_hops:
+    st.subheader("Counterfactual Freeze Simulator")
+    candidate_accts = sorted(
+        {
+            str(h.get("from_acct"))
+            for h in bank_hops
+            if not any(tag in str(h.get("status", "")).lower() for tag in ("lien", "frozen", "hold")) and h.get("from_acct")
+        }
+        | {
+            str(h.get("to_acct"))
+            for h in bank_hops
+            if not any(tag in str(h.get("status", "")).lower() for tag in ("lien", "frozen", "hold")) and h.get("to_acct")
+        }
     )
+    selected_freeze = st.multiselect(
+        "Select active/unsecured accounts to freeze earlier:",
+        options=candidate_accts,
+        default=st.session_state.get("simulated_frozen_accts", []),
+    )
+    st.session_state["simulated_frozen_accts"] = selected_freeze
+    sim = compute_freeze_simulation(bank_hops, selected_freeze)
+    s1, s2, s3 = st.columns(3)
+    s1.metric("Baseline Secured", f"₹{sim['baseline_secured']:,.0f}")
+    s2.metric("Simulated Additional Saved", f"+₹{sim['incremental_saved']:,.0f}")
+    s3.metric("Remaining Unsecured", f"₹{sim['remaining_unsecured']:,.0f}")
