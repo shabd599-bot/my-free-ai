@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib
+import sys
 from datetime import date, datetime, time
 from pathlib import Path
 
@@ -9,11 +10,17 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+_HERE = Path(__file__).resolve().parent
+for _cand in (_HERE, _HERE.parent, _HERE / "sakshya_upgraded"):
+    if (_cand / "sakshya" / "db.py").exists() and str(_cand) not in sys.path:
+        sys.path.insert(0, str(_cand))
+
 try:
     from sakshya import db, engine, vault
     HAS_CORE_SAKSHYA = True
-except Exception:
+except Exception as _core_err:
     HAS_CORE_SAKSHYA = False
+    _CORE_ERR_MSG = str(_core_err)
     db = None
     engine = None
     vault = None
@@ -79,7 +86,9 @@ MODS = {n: opt(n) for n in MOD_NAMES}
 def get_case(name: str):
     if HAS_CORE_SAKSHYA and db is not None:
         return db.open_case(name)
-    raise RuntimeError("sakshya.db is unavailable in this environment.")
+    raise RuntimeError(
+        f"sakshya.db could not be imported ({_CORE_ERR_MSG}). Make sure the sakshya/ folder is placed alongside app.py."
+    )
 
 
 def decode_ifsc(code: str) -> tuple[str, str, str]:
