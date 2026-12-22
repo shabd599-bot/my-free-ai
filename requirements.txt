@@ -1,4 +1,15 @@
-streamlit
+streamlit>=1.68
 pandas
+numpy
+scipy
+soundfile
+scikit-learn
+pytesseract
+Pillow
+networkx
+pyvis
 plotly
-groq
+reportlab
+matplotlib
+requests
+faster-whisper      # offline call transcription (model in models/whisper-small)
