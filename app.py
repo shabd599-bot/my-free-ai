@@ -248,3 +248,59 @@ def resolve_any_file(
         "notes": " | ".join(notes),
         "extracted_text": extracted_text,
     }
+import pandas as pd
+import streamlit as st
+
+from ui.universal_resolver import resolve_any_file
+
+
+def render_universal_resolver_tab() -> None:
+    st.subheader("Universal Evidence Resolver (Audio, Chats, Images, Logs & Any File)")
+    st.caption(
+        "Ingests any file format offline, computes SHA-256, extracts text/transcripts/OCR when available, "
+        "and assigns a triage decision without fabricating missing data."
+    )
+
+    whisper_dir = st.text_input("Offline Whisper Model Path", value="models/whisper-small")
+    uploaded_files = st.file_uploader(
+        "Upload one or more files (any format)",
+        accept_multiple_files=True,
+    )
+
+    if not uploaded_files:
+        st.info("Upload audio recordings, chat exports, screenshots, CSV/JSON/TXT logs, or any file to resolve.")
+        return
+
+    results = []
+    for f in uploaded_files:
+        raw_bytes = f.getvalue()
+        res = resolve_any_file(filename=f.name, data=raw_bytes, whisper_dir=whisper_dir)
+        results.append(res)
+
+    summary_df = pd.DataFrame([
+        {
+            "File": r["file_name"],
+            "Type": r["category"],
+            "Decision": r["decision"],
+            "Risk Score": r["risk_score"],
+            "Phones": r["phones"],
+            "UPI IDs": r["upi_ids"],
+            "IFSC": r["ifsc_codes"],
+            "Amounts": r["amounts"],
+            "SHA-256": r["sha256"][:16] + "...",
+        }
+        for r in results
+    ])
+    st.dataframe(summary_df, width="stretch", hide_index=True)
+
+    selected_name = st.selectbox("Inspect Resolved File Details", options=[r["file_name"] for r in results])
+    chosen = next(r for r in results if r["file_name"] == selected_name)
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Decision", chosen["decision"])
+    m2.metric("Risk Score", f"{chosen['risk_score']} / 100")
+    m3.metric("Category", chosen["category"])
+
+    st.write(f"**Recommended Action:** {chosen['recommended_action']}")
+    st.caption(f"Full SHA-256: `{chosen['sha256']}` | Details: {chosen['notes']}")
+    st.text_area("Recovered Text / Transcript / OCR Output", value=chosen["extracted_text"], height=220)
