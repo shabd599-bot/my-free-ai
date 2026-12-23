@@ -63,6 +63,7 @@ st.set_page_config(
 
 IST = timezone(timedelta(hours=5, minutes=30))
 TWO_STEP_PASSCODE = "202608"
+STATE_SCHEMA_VERSION = "2026-12-23-v2"
 
 TEXT_EXTENSIONS = {
     ".txt", ".log", ".csv", ".tsv", ".json", ".jsonl", ".xml",
@@ -109,6 +110,7 @@ URL_RE = re.compile(r"https?://[^\s'\"<>]+", flags=re.IGNORECASE)
 EMAIL_RE = re.compile(r"\b[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}\b")
 
 DEFAULT_STATE: dict[str, Any] = {
+    "schema_version": STATE_SCHEMA_VERSION,
     "log": [],
     "bank_hops": [],
     "pins": [],
@@ -118,9 +120,16 @@ DEFAULT_STATE: dict[str, Any] = {
     "tamper_demo": False,
 }
 
-for key, default_val in DEFAULT_STATE.items():
-    if key not in st.session_state:
-        st.session_state[key] = [] if isinstance(default_val, list) else default_val
+
+def init_state(force_reset: bool = False) -> None:
+    if force_reset or st.session_state.get("schema_version") != STATE_SCHEMA_VERSION:
+        st.session_state.clear()
+    for key, default_val in DEFAULT_STATE.items():
+        if key not in st.session_state:
+            st.session_state[key] = [] if isinstance(default_val, list) else default_val
+
+
+init_state(force_reset=False)
 
 
 def clean_str(value: Any, fallback: str = "") -> str:
@@ -703,8 +712,7 @@ with st.sidebar:
         load_sample_case()
         st.rerun()
     if st.button("Clear Workspace", width="stretch"):
-        for k, v in DEFAULT_STATE.items():
-            st.session_state[k] = [] if isinstance(v, list) else v
+        init_state(force_reset=True)
         st.rerun()
 
     st.divider()
@@ -779,30 +787,45 @@ with tab_resolver:
     if stored_files:
         sum_df = pd.DataFrame([
             {
-                "File": r["file_name"],
-                "Category": r["category"],
-                "Decision": r["decision"],
-                "Risk Score": r["risk_score"],
-                "Spoof Check": r["spoof_alert"],
-                "Phones": r["phones"],
-                "UPIs": r["upi_ids"],
-                "IFSCs": r["ifsc_codes"],
-                "Amounts": r["amounts"],
-                "Wallets": r["wallets"],
-                "IPs": r["ips"],
-                "URLs": r["urls"],
-                "Emails": r["emails"],
-                "SHA-256": r["sha256"][:16] + "...",
+                "File": r.get("file_name", "unknown"),
+                "Category": r.get("category", "unknown"),
+                "Decision": r.get("decision", "UNREADABLE_MANUAL_CHECK"),
+                "Risk Score": r.get("risk_score", 0),
+                "Spoof Check": r.get("spoof_alert", "None"),
+                "Phones": r.get("phones", "None"),
+                "UPIs": r.get("upi_ids", "None"),
+                "IFSCs": r.get("ifsc_codes", "None"),
+                "Amounts": r.get("amounts", "None"),
+                "Wallets": r.get("wallets", "None"),
+                "IPs": r.get("ips", "None"),
+                "URLs": r.get("urls", "None"),
+                "Emails": r.get("emails", "None"),
+                "SHA-256": str(r.get("sha256", ""))[:16] + "...",
             }
             for r in stored_files
         ])
         st.dataframe(sum_df, width="stretch", hide_index=True)
 
-        pick_name = st.selectbox("Inspect Resolved File", options=[r["file_name"] for r in stored_files])
-        chosen = next(r for r in stored_files if r["file_name"] == pick_name)
-        st.write(f"**Decision:** `{chosen['decision']}` ({chosen['risk_score']}/100) — {chosen['recommended_action']}")
-        st.caption(f"SHA-256: `{chosen['sha256']}` | {chosen['notes']}")
-        st.text_area("Extracted Text / Transcript / OCR Output", value=chosen["extracted_text"], height=220)
+        file_names = [r.get("file_name", f"File-{i+1}") for i, r in enumerate(stored_files)]
+        pick_name = st.selectbox("Inspect Resolved File", options=file_names)
+        chosen = next(
+            (r for r in stored_files if r.get("file_name") == pick_name),
+            stored_files[0],
+        )
+        st.write(
+            f"**Decision:** `{chosen.get('decision', 'UNREADABLE_MANUAL_CHECK')}` "
+            f"({chosen.get('risk_score', 0)}/100) — "
+            f"{chosen.get('recommended_action', 'Review file manually.')}"
+        )
+        st.caption(
+            f"SHA-256: `{chosen.get('sha256', '')}` | "
+            f"{chosen.get('notes', '')}"
+        )
+        st.text_area(
+            "Extracted Text / Transcript / OCR Output",
+            value=chosen.get("extracted_text", ""),
+            height=220,
+        )
         if chosen.get("transcript_segments"):
             st.dataframe(pd.DataFrame(chosen["transcript_segments"]), width="stretch", hide_index=True)
     else:
