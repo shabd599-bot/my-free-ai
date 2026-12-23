@@ -63,7 +63,7 @@ st.set_page_config(
 
 IST = timezone(timedelta(hours=5, minutes=30))
 TWO_STEP_PASSCODE = "202608"
-STATE_SCHEMA_VERSION = "2026-12-23-v4"
+STATE_SCHEMA_VERSION = "2026-12-23-v5"
 
 TEXT_EXTENSIONS = {
     ".txt", ".log", ".csv", ".tsv", ".json", ".jsonl", ".xml",
@@ -71,6 +71,15 @@ TEXT_EXTENSIONS = {
 }
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 AUDIO_EXTENSIONS = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".aac", ".wma"}
+
+LOCAL_MODEL_CANDIDATES = [
+    "models/whisper-small",
+    "models/faster-whisper-small",
+    "models/whisper-base",
+    "models/faster-whisper-base",
+    "models/whisper-tiny",
+    "models/faster-whisper-tiny",
+]
 
 RISK_KEYWORDS = {
     "authority_impersonation": [
@@ -233,19 +242,7 @@ def _fmt_mmss(seconds: float) -> str:
     return f"{total_sec // 60:02d}:{total_sec % 60:02d}"
 
 
-@st.cache_resource(show_spinner=False)
-LOCAL_MODEL_CANDIDATES = [
-    "models/whisper-small",
-    "models/faster-whisper-small",
-    "models/whisper-base",
-    "models/faster-whisper-base",
-    "models/whisper-tiny",
-    "models/faster-whisper-tiny",
-]
-
-
 def _resolve_whisper_source(whisper_dir: str) -> tuple[str | None, bool, str]:
-    """Return (model_source, is_local_dir, status_note)."""
     target = (whisper_dir or "").strip()
     candidates: list[str] = []
     if target:
@@ -254,7 +251,6 @@ def _resolve_whisper_source(whisper_dir: str) -> tuple[str | None, bool, str]:
         if cand not in candidates:
             candidates.append(cand)
 
-    # Also scan any subdirectory under ./models that contains model.bin
     if os.path.isdir("models"):
         for root, _, files in os.walk("models"):
             if "model.bin" in files and root not in candidates:
@@ -262,15 +258,14 @@ def _resolve_whisper_source(whisper_dir: str) -> tuple[str | None, bool, str]:
 
     for path_cand in candidates:
         if os.path.isdir(path_cand) and os.path.isfile(os.path.join(path_cand, "model.bin")):
-            return path_cand, True, f"Using local model folder: {path_cand}"
+            return path_cand, True, f"Local model ready: {path_cand}"
 
-    # If user typed a standard Whisper size (tiny, base, small, medium, large-v3), allow cached lookup
     known_sizes = {
         "tiny", "tiny.en", "base", "base.en", "small", "small.en",
         "medium", "medium.en", "large-v1", "large-v2", "large-v3", "large-v3-turbo",
     }
     if target.lower() in known_sizes:
-        return target.lower(), False, f"Using Whisper model cache/ID: {target.lower()}"
+        return target.lower(), False, f"Model ID configured: {target.lower()}"
 
     return None, False, f"No local model.bin found in '{target}' or ./models"
 
@@ -278,12 +273,10 @@ def _resolve_whisper_source(whisper_dir: str) -> tuple[str | None, bool, str]:
 @st.cache_resource(show_spinner=False)
 def _get_whisper_model(whisper_dir: str, cpu_threads: int = 4) -> tuple[Any, str]:
     if WhisperModel is None:
-        return None, "faster-whisper is not installed in this Python environment."
-
+        return None, "faster-whisper not installed; audio transcription skipped."
     source, is_local, source_note = _resolve_whisper_source(whisper_dir)
     if source is None:
         return None, source_note
-
     try:
         model = WhisperModel(
             source,
@@ -295,7 +288,7 @@ def _get_whisper_model(whisper_dir: str, cpu_threads: int = 4) -> tuple[Any, str
         )
         return model, source_note
     except Exception as exc:
-        return None, f"Failed to load Whisper model '{source}': {exc}"
+        return None, f"Whisper load error ({source}): {exc}"
 
 
 @st.cache_data(show_spinner=False)
@@ -330,68 +323,6 @@ def _transcribe_audio_cached(
     model, load_note = _get_whisper_model(whisper_dir, cpu_threads=cpu_threads)
     notes.append(load_note)
     if model is None:
-        return "", segments_out, notes
-
-    tmp_dir = os.environ.get("TEMP") or os.environ.get("TMP") or "."
-    tmp_path = os.path.join(tmp_dir, f"sakshya_aud_{file_hash[:12]}{ext or '.bin'}")
-    try:
-        with open(tmp_path, "wb") as f:
-            f.write(data)
-        lang_arg = language.strip().lower() if language and language.strip() else None
-        raw_segments, info = model.transcribe(
-            tmp_path,
-            language=lang_arg,
-            beam_size=5,
-            best_of=3,
-            vad_filter=True,
-            vad_parameters={
-                "threshold": 0.45,
-                "min_speech_duration_ms": 250,
-                "min_silence_duration_ms": 1200,
-                "speech_pad_ms": 300,
-            },
-            condition_on_previous_text=False,
-            initial_prompt=FORENSIC_AUDIO_PROMPT,
-        )
-        notes.append(f"Lang={info.language} ({info.language_probability:.2f})")
-        lines: list[str] = []
-        logprobs: list[float] = []
-        for seg in raw_segments:
-            txt = seg.text.strip()
-            if not txt:
-                continue
-            lp = round(float(getattr(seg, "avg_logprob", 0.0)), 3)
-            logprobs.append(lp)
-            lines.append(f"[{_fmt_mmss(seg.start)} - {_fmt_mmss(seg.end)}] {txt}")
-            segments_out.append({
-                "start_sec": round(float(seg.start), 2),
-                "end_sec": round(float(seg.end), 2),
-                "avg_logprob": lp,
-                "transcript": txt,
-            })
-        if logprobs:
-            notes.append(f"Mean logprob={sum(logprobs)/len(logprobs):.2f}")
-        return "\n".join(lines), segments_out, notes
-    except Exception as exc:
-        notes.append(f"Whisper error: {exc}")
-        return "", segments_out, notes
-    finally:
-        if os.path.exists(tmp_path):
-            try:
-                os.remove(tmp_path)
-            except OSError:
-                pass
-    if WhisperModel is None:
-        notes.append("faster-whisper not installed; audio transcription skipped.")
-        return "", segments_out, notes
-
-    if not os.path.isdir(whisper_dir):
-        notes.append(f"Whisper folder '{whisper_dir}' not found; metadata only.")
-        return "", segments_out, notes
-
-    model = _get_whisper_model(whisper_dir, cpu_threads=cpu_threads)
-    if model is None:
-        notes.append("Whisper model unavailable.")
         return "", segments_out, notes
 
     tmp_dir = os.environ.get("TEMP") or os.environ.get("TMP") or "."
@@ -934,6 +865,9 @@ with tab_resolver:
     whisper_path = c_w1.text_input("Local Whisper Model Directory", value="models/whisper-small")
     lang_hint = c_w2.text_input("Language Hint (optional)", value="", placeholder="e.g. hi or en")
     cpu_threads = c_w3.number_input("CPU Threads", min_value=1, max_value=32, value=4, step=1)
+
+    _, _, model_status = _resolve_whisper_source(whisper_path)
+    st.caption(f"Audio Model Status: {model_status}")
 
     files = st.file_uploader(
         "Upload any file type (audio, chat, image, PDF, DOCX, XLSX, ZIP, log, binary)",
